@@ -1251,6 +1251,14 @@
         app.classList.remove('hidden');
         atualizarPendenciasRodape();
         setInterval(atualizarPendenciasRodape, 30000);
+        // OMR dos simulados presenciais: somente admin da Paulista.
+        if (nivel === 'admin' && String(user.cod_und || '').trim().padStart(4, '0') === '1501') {
+          const omrScript = document.createElement('script');
+          omrScript.src = '/simulados_autoprocessar.js?v=20261201a';
+          omrScript.async = true;
+          omrScript.onerror = () => console.warn('OMR dos simulados indisponível.');
+          document.head.appendChild(omrScript);
+        }
       }
       catch (error) {
         console.error(
