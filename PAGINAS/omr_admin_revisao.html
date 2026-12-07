@@ -1,0 +1,1102 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revisão OMR</title>
+<style>
+:root{
+  --blue:#0b3b78;--blue2:#2563eb;--bg:#eef3f8;--card:#fff;--line:#dbe4ee;
+  --ink:#14283d;--muted:#64748b;--bad:#dc2626;--ok:#15803d;--warn:#b45309
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px Arial,sans-serif;background:var(--bg);color:var(--ink);overflow:hidden}
+.topbar{
+  height:58px;background:var(--blue);color:#fff;display:flex;align-items:center;
+  padding:0 18px;gap:18px
+}
+.brand{font-size:18px;font-weight:700;white-space:nowrap}
+.top-status{margin-left:auto;font-size:13px;opacity:.95}
+.toolbar{
+  height:66px;background:#fff;border-bottom:1px solid var(--line);display:flex;
+  align-items:center;gap:12px;padding:8px 16px
+}
+.field label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:3px}
+select,input[type=file]{
+  height:36px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;padding:0 9px
+}
+button{
+  border:0;border-radius:7px;background:#e8eef6;color:#173b63;font-weight:700;
+  padding:10px 13px;cursor:pointer
+}
+button:hover{filter:brightness(.97)}
+button.primary{background:var(--blue);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+.zoom{margin-left:auto;display:flex;align-items:center;gap:6px}
+.workspace{
+  height:calc(100vh - 178px);display:grid;grid-template-columns:minmax(0,1fr) 380px;
+  gap:8px;padding:8px
+}
+.viewer{
+  background:#dfe7f0;border:1px solid #cbd6e2;border-radius:8px;overflow:auto;
+  position:relative
+}
+.sheet-wrap{
+  min-height:100%;display:flex;align-items:flex-start;justify-content:center;padding:8px
+}
+#stage{position:relative;display:inline-block}
+#sheet{display:block;max-width:none;max-height:none;width:auto;height:auto;background:#fff}
+.choices button.selected{
+  background:var(--blue);color:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.18)
+}
+.choices button.multi{font-size:18px}
+.zoom-hint{font-size:11px;color:var(--muted);margin-left:4px;white-space:nowrap}
+.mask{
+  position:absolute;border:1px solid #f00052;background:rgba(240,0,82,.035);
+  box-shadow:0 0 0 1px rgba(255,255,255,.55);pointer-events:auto;cursor:pointer;z-index:5
+}
+.mask.resolved{border-color:#16a34a;background:rgba(34,197,94,.055)}
+.mask.current{border-color:#f59e0b;background:rgba(245,158,11,.10);z-index:7;pointer-events:auto;cursor:move}
+.mask.current.resolved{border-color:#f59e0b;background:rgba(245,158,11,.10);pointer-events:auto;cursor:move}
+.mask.dragging{cursor:grabbing;box-shadow:0 0 0 2px rgba(245,158,11,.20)}
+.mask-cursor{position:absolute;z-index:9;pointer-events:none;border:1.5px solid #2563eb;background:rgba(37,99,235,.12);border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.88),0 0 5px rgba(37,99,235,.38);transition:left .07s ease,top .07s ease}
+.mask .tag{
+  position:absolute;left:-3px;top:-24px;background:#dc2626;color:#fff;
+  min-width:22px;height:22px;padding:0 6px;border-radius:5px;display:flex;
+  align-items:center;justify-content:center;font-size:11px;font-weight:700;white-space:nowrap
+}
+.mask.current .tag{background:#f59e0b}
+.mask.resolved .tag,.mask.current.resolved .tag{background:#16a34a}
+.side{
+  background:#fff;border:1px solid var(--line);border-radius:8px;overflow:auto;padding:14px
+}
+.placeholder{height:100%;display:grid;place-items:center;text-align:center;color:var(--muted);padding:30px}
+.summary{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px
+}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:9px;background:#f8fafc}
+.kpi.problem{border-color:#f59e0b;background:#fff7ed;box-shadow:inset 0 0 0 1px rgba(245,158,11,.12)}
+.kpi.problem small{color:#b45309}.kpi.problem strong{color:#9a3412}
+.kpi.resolved{border-color:#86efac;background:#f0fdf4}
+.kpi.resolved small,.kpi.resolved strong{color:#166534}
+.kpi small{display:block;color:var(--muted);font-size:11px}.kpi strong{display:block;font-size:17px;margin-top:3px}
+.progress-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:6px}
+.progress{height:9px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:6px 0 12px}
+.progress div{height:100%;background:var(--blue2);width:0}
+.state{
+  padding:10px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;
+  margin-bottom:10px
+}
+.state.ok{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+.issue-title{font-size:20px;font-weight:700;margin:8px 0 3px}
+.issue-sub{color:var(--bad);font-weight:700;margin-bottom:8px}
+.crop{
+  height:132px;border:1px solid var(--line);border-radius:7px;background:#f8fafc;
+  overflow:hidden;position:relative;margin:10px 0
+}
+#crop{position:absolute;max-width:none}
+.side .current{font-size:14px;margin:8px 0}
+.side .current b{font-size:18px}
+.choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:8px 0}
+.choices button{font-size:14px;padding:9px 4px;min-width:0}
+.choices button.multi{font-size:15px}
+.choices.inscricao-digitos{grid-template-columns:repeat(11,minmax(0,1fr))}
+.choices.inscricao-digitos button{font-size:12px;padding:9px 1px}
+.choices.versao-opcoes{grid-template-columns:repeat(4,minmax(0,1fr))}
+.choices.manual-inscricao{grid-template-columns:1fr auto}
+.choices.manual-inscricao input{min-width:0}
+.nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.done{color:var(--ok);font-weight:700}
+.footer{
+  height:54px;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;
+  padding:0 16px;gap:15px;font-size:12px;color:#475569
+}
+kbd{
+  border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:4px;background:#f8fafc;
+  padding:2px 6px;color:#1e293b
+}
+@media(max-width:980px){
+ body{overflow:auto}.workspace{height:auto;grid-template-columns:1fr}.viewer{height:70vh}
+ #sheet{max-height:none}.footer{height:auto;min-height:54px;flex-wrap:wrap;padding:10px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">SEC-AUXILIAR — Verificação OMR</div>
+  <div class="top-status" id="topStatus">Aguardando documento</div>
+</header>
+
+<section class="toolbar">
+  <div class="field">
+    <label>PROJETO</label>
+    <select id="projeto"><option value="">Carregando...</option></select>
+  </div>
+  <div class="field">
+    <label>FOLHA PREENCHIDA</label>
+    <input id="arquivo" type="file" accept=".jpg,.jpeg,.png">
+  </div>
+  <button class="primary" id="btnProcessar">Processar OMR</button>
+
+  <div class="zoom">
+    <button type="button" id="menos">−</button>
+    <strong id="zoomTxt">100%</strong>
+    <button type="button" id="mais">+</button>
+    <button type="button" id="ajustar">Ajustar</button>
+    <span class="zoom-hint">Ctrl + roda</span>
+  </div>
+</section>
+
+<main class="workspace">
+  <section class="viewer" id="viewer">
+    <div class="sheet-wrap">
+      <div id="stage">
+        <img id="sheet" alt="">
+        <div id="masks"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div id="placeholder" class="placeholder" style="display:grid">
+      <div>
+        <h3>Estação de verificação</h3>
+        <p>Selecione o projeto e uma folha preenchida.<br>As pendências aparecerão aqui.</p>
+      </div>
+    </div>
+
+    <div id="panel" style="display:none">
+      <div class="summary">
+        <div class="kpi" id="kpiInscricao"><small>INSCRIÇÃO</small><strong id="inscricao">—</strong></div>
+        <div class="kpi" id="kpiVersao"><small>VERSÃO</small><strong id="versao">—</strong></div>
+        <div class="kpi"><small>QUESTÕES</small><strong id="questoes">0</strong></div>
+        <div class="kpi" id="kpiPendencias"><small>PENDÊNCIAS</small><strong id="pendencias">0</strong></div>
+      </div>
+
+      <div class="progress-head">
+        <span id="progText">Conferidas 0/0</span>
+        <b id="pct">0%</b>
+      </div>
+      <div class="progress"><div id="bar"></div></div>
+
+      <div id="state" class="state">—</div>
+
+      <div id="issueBox">
+        <div id="contador" style="color:var(--muted);font-size:12px">Pendência —</div>
+        <div class="issue-title" id="titulo">—</div>
+        <div class="issue-sub" id="motivo">—</div>
+
+        <div class="crop"><img id="crop" alt=""></div>
+
+        <div class="current">Leitura atual: <b id="leitura">—</b></div>
+        <div class="choices" id="choices"></div>
+
+        <div class="nav">
+          <button type="button" id="anterior">← Anterior</button>
+          <button type="button" id="proximo">Próxima →</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer class="footer">
+  <span><kbd>F4</kbd> próxima pendência</span>
+  <span><kbd>Shift</kbd>+<kbd>F4</kbd> anterior</span>
+  <span><kbd>←</kbd> <kbd>→</kbd> selecionar resposta</span>
+  <span><kbd>A</kbd>–<kbd>E</kbd> selecionar direto</span>
+  <span><kbd>#</kbd> múltipla</span>
+  <span><kbd>Enter</kbd> confirmar e avançar</span>
+  <span><b>Clique</b> no retângulo para revisar · arraste o atual para reposicionar</span>
+</footer>
+
+<script>
+const omrFetch=(url,opts={})=>fetch(url,{...opts,credentials:"include",cache:"no-store"});
+
+/*
+ * Mesmos endpoints usados no laboratório atual.
+ */
+const API_PROJETOS = 'https://apisec.secauxiliar.com.br/sec/omr_admin_projetos.php';
+const API_PROCESSAR = 'https://apisec.secauxiliar.com.br/sec/omr_admin_processar.php';
+
+const $ = id => document.getElementById(id);
+
+let resultado = null;
+let fila = [];
+let atual = 0;
+let resolvidos = new Set();
+let objectURL = '';
+let zoomAtual = 1;
+let baseSheetWidth = 0;
+let baseSheetHeight = 0;
+const selecaoTemporaria = new Map();
+let tiposPendenciaOriginais = new Set();
+const deslocamentosMascara = new Map();
+
+/* ---------- PROJETOS ---------- */
+async function carregarProjetos(){
+  try{
+    const r = await omrFetch(API_PROJETOS + '?acao=listar', {cache:'no-store'});
+    const j = await r.json();
+
+    const lista = Array.isArray(j) ? j : (j.projetos || j.data || []);
+
+    $('projeto').innerHTML = '<option value="">Selecione...</option>' +
+      lista.map(p => {
+        const id = p.id ?? p.projeto_id;
+        const nome = p.nome ?? p.projeto ?? ('Projeto ' + id);
+        const evento = p.evento ? ' — ' + p.evento : '';
+        return `<option value="${esc(id)}">${esc(nome + evento)}</option>`;
+      }).join('');
+
+    if(!lista.length){
+      $('projeto').innerHTML = '<option value="">Nenhum projeto encontrado</option>';
+    }
+  }catch(e){
+    console.error(e);
+    $('projeto').innerHTML = '<option value="">Erro ao carregar projetos</option>';
+  }
+}
+
+/* ---------- PROCESSAMENTO ---------- */
+$('btnProcessar').addEventListener('click', async () => {
+  const projetoId = $('projeto').value;
+  const file = $('arquivo').files[0];
+
+  if(!projetoId) return alert('Selecione o projeto.');
+  if(!file) return alert('Escolha uma folha preenchida.');
+
+  const btn = $('btnProcessar');
+  btn.disabled = true;
+  btn.textContent = 'Processando...';
+  $('topStatus').textContent = 'Processando OMR...';
+
+  try{
+    const fd = new FormData();
+    fd.append('projeto_id', projetoId);
+    fd.append('arquivo', file);
+
+    const r = await omrFetch(API_PROCESSAR, {
+      method:'POST',
+      body:fd,
+      cache:'no-store'
+    });
+
+    const texto = await r.text();
+    let j;
+
+    try{
+      j = JSON.parse(texto);
+    }catch{
+      throw new Error('A API não devolveu JSON válido.');
+    }
+
+    if(!j.ok) throw new Error(j.erro || 'Falha ao processar OMR.');
+
+    resultado = j;
+
+    const revisaoApi = Array.isArray(j.revisao) ? j.revisao : [];
+
+    /*
+     * Questão sem alternativa marcada é válida: o aluno deixou em branco.
+     * Só removemos "vazio" quando o tipo é QUESTÃO.
+     * Inscrição e versão vazias/duvidosas continuam exigindo conferência.
+     */
+    revisaoApi.forEach(o => {
+      if(o?.tipo === 'questao' && o?.status === 'vazio' && o?.questao != null){
+        resultado.respostas = resultado.respostas || {};
+        resultado.respostas[o.questao] = '';
+      }
+    });
+
+    fila = revisaoApi.filter(o =>
+      !(o?.tipo === 'questao' && o?.status === 'vazio')
+    );
+
+    /*
+     * Compatibilidade com respostas da API que sinalizem a inscrição
+     * fora do array "revisao".
+     */
+    const stIns = String(
+      j.inscricao_status ?? j.status_inscricao ?? j.inscricaoStatus ?? ''
+    ).toLowerCase();
+
+    const inscricaoDuvidosa =
+      String(j.inscricao ?? '').includes('?') ||
+      ['duvida','dúvida','vazio','multipla','múltipla','multiplo','múltiplo','erro'].includes(stIns);
+
+    if(inscricaoDuvidosa && !fila.some(o => o.tipo === 'inscricao')){
+      const regIns =
+        j.inscricao_regiao ?? j.regiao_inscricao ?? j.inscricaoRegiao ?? null;
+
+      fila.unshift({
+        tipo:'inscricao',
+        item:'geral',
+        status: stIns || 'duvida',
+        valor: j.inscricao ?? '?',
+        regiao: regIns,
+        scores: j.inscricao_scores ?? j.scores_inscricao ?? {}
+      });
+    }
+
+    atual = 0;
+    resolvidos = new Set();
+    deslocamentosMascara.clear();
+    tiposPendenciaOriginais = new Set(
+      fila.map(o => o.tipo).filter(tipo => ['inscricao','versao'].includes(tipo))
+    );
+
+    if(objectURL) URL.revokeObjectURL(objectURL);
+    objectURL = URL.createObjectURL(file);
+
+    $('sheet').src = objectURL;
+    $('crop').src = objectURL;
+
+    $('sheet').onload = () => {
+      $('placeholder').style.display = 'none';
+      $('panel').style.display = 'block';
+      baseSheetWidth = 0;
+      baseSheetHeight = 0;
+      zoomAtual = 1;
+      ajustarImagem();
+      render();
+    };
+
+  }catch(e){
+    console.error(e);
+    $('topStatus').textContent = 'Erro no processamento';
+    alert(e.message);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = 'Processar OMR';
+  }
+});
+
+/* ---------- RENDER ---------- */
+function render(){
+  if(!resultado) return;
+
+  $('placeholder').style.display = 'none';
+  $('panel').style.display = 'block';
+
+  $('inscricao').textContent = resultado.inscricao || '—';
+  $('versao').textContent = resultado.versao || '—';
+  $('questoes').textContent = Object.keys(resultado.respostas || {}).length;
+
+  const total = fila.length;
+  const concluidas = resolvidos.size;
+  const restantes = Math.max(0, total - concluidas);
+  $('pendencias').textContent = restantes;
+  atualizarEstadoKpis();
+
+  const percentual = total ? Math.round((concluidas / total) * 100) : 100;
+
+  $('progText').textContent = `Conferidas ${concluidas}/${total}`;
+  $('pct').textContent = percentual + '%';
+  $('bar').style.width = percentual + '%';
+
+  if(total === 0){
+    $('state').className = 'state ok';
+    $('state').innerHTML = '<b>OMR OK</b> — nenhuma conferência necessária.';
+    $('issueBox').hidden = true;
+    $('masks').innerHTML = '';
+    $('topStatus').textContent =
+      `OMR OK · Inscrição ${resultado.inscricao || '—'} · ${Object.keys(resultado.respostas || {}).length} questões`;
+    return;
+  }
+
+  $('issueBox').hidden = false;
+
+  if(concluidas === total){
+    $('state').className = 'state ok';
+    $('state').innerHTML = '<b>DOCUMENTO CONFERIDO</b> — todas as pendências foram tratadas.';
+    $('topStatus').textContent = 'Documento conferido — 100%';
+  }else{
+    $('state').className = 'state';
+    $('state').innerHTML = `<b>${total - concluidas} pendência(s)</b> aguardando conferência.`;
+    $('topStatus').textContent = `Pendência ${atual + 1}/${total} · ${percentual}% conferido`;
+  }
+
+  const o = fila[atual];
+  if(!o) return;
+
+  $('contador').textContent = `Pendência ${atual + 1} de ${total}`;
+
+  if(o.tipo === 'questao'){
+    $('titulo').textContent = 'Questão ' + o.questao;
+  }else if(o.tipo === 'versao'){
+    $('titulo').textContent = 'Versão da prova';
+  }else{
+    $('titulo').textContent =
+      o.item === 'geral' ? 'Número de inscrição' : 'Inscrição — posição ' + o.item;
+  }
+
+  if(o.status === 'vazio'){
+    $('motivo').textContent = 'Sem marcação detectada';
+  }else if(o.status === 'duvida'){
+    $('motivo').textContent = 'Leitura duvidosa / marcações próximas';
+  }else{
+    $('motivo').textContent = 'Conferência necessária';
+  }
+
+  $('leitura').textContent =
+    o.valor === '' ? 'BRANCO' :
+    o.valor === '?' ? 'DÚVIDA' : o.valor;
+
+  montarBotoes(o);
+  posicionarMask(o.regiao);
+
+  if(resolvidos.has(atual)){
+    $('contador').innerHTML += ' <span class="done">✓ conferida</span>';
+  }
+}
+
+
+function temPendenciaAberta(tipo){
+  return fila.some((o, idx) => o.tipo === tipo && !resolvidos.has(idx));
+}
+
+function atualizarEstadoKpis(){
+  [['inscricao', $('kpiInscricao')], ['versao', $('kpiVersao')]].forEach(([tipo, el]) => {
+    if(!el) return;
+    el.classList.remove('problem','resolved');
+    if(temPendenciaAberta(tipo)) el.classList.add('problem');
+    else if(tiposPendenciaOriginais.has(tipo)) el.classList.add('resolved');
+  });
+
+  const kp = $('kpiPendencias');
+  if(kp){
+    kp.classList.toggle('problem', fila.length > resolvidos.size);
+    kp.classList.toggle('resolved', fila.length > 0 && fila.length === resolvidos.size);
+  }
+}
+
+function atualizarInscricaoCorrigida(o, valor){
+  const pos = Number(o.item);
+  if(!Number.isInteger(pos) || pos < 1) return;
+
+  let chars = String(resultado.inscricao ?? '').split('');
+  const posicoes = fila.filter(x => x.tipo === 'inscricao').map(x => Number(x.item) || 0);
+  const tamanhoMinimo = Math.max(pos, ...posicoes, chars.length);
+
+  while(chars.length < tamanhoMinimo) chars.push('?');
+  chars[pos - 1] = String(valor ?? '');
+  resultado.inscricao = chars.join('');
+}
+
+/* ---------- RETÂNGULOS DE TODAS AS PENDÊNCIAS ---------- */
+function renderTodasMascaras(){
+  const box=$('masks'); box.innerHTML='';
+  if(!$('sheet').naturalWidth) return;
+  const img=$('sheet'), w=img.clientWidth, h=img.clientHeight;
+
+  fila.forEach((o,idx)=>{
+    if(!o.regiao) return;
+    const r=o.regiao, m=document.createElement('div');
+    m.className='mask'+(resolvidos.has(idx)?' resolved':'')+(idx===atual?' current':'');
+    m.dataset.idx=String(idx);
+    m.title = idx===atual
+      ? 'Arraste para reposicionar esta área'
+      : 'Clique para selecionar esta pendência';
+
+    // Ajuste fino por tipo.
+    // Questões: um pouco à direita e acima, com altura menor para não encavalar linhas.
+    // Inscrição: desce um pouco para envolver melhor a fileira de bolhas.
+    let insetX=Math.max(.5,Math.min(1.2,r.w*w*.012));
+    let insetY=Math.max(.5,Math.min(1.0,r.h*h*.035));
+    let dx=0,dy=0;
+    let largura=Math.max(2,r.w*w-insetX*2);
+    let altura=Math.max(2,r.h*h-insetY*2);
+
+    if(o.tipo==='questao'){
+      dx=Math.max(1.0,r.w*w*.012);
+      dy=-Math.max(.8,r.h*h*.035);
+      // Encolhe verticalmente em torno do centro: evita sobreposição entre Q39/Q40.
+      const novaAltura=Math.max(7,altura*.78);
+      dy+=(altura-novaAltura)/2;
+      altura=novaAltura;
+    }else if(o.tipo==='inscricao'){
+      dx=Math.max(.5,r.w*w*.010);
+
+      // AJUSTE FINO DA INSCRIÇÃO
+      // A região retornada pelo OMR fica um pouco acima da fileira real.
+      // Descemos a máscara proporcionalmente à altura da região.
+      // O cálculo continua acompanhando qualquer nível de zoom.
+      dy=Math.max(3.0,r.h*h*.95);
+
+      insetX=Math.max(.4,Math.min(1.0,r.w*w*.010));
+      insetY=Math.max(.4,Math.min(.8,r.h*h*.025));
+      largura=Math.max(2,r.w*w-insetX*2);
+      altura=Math.max(2,r.h*h-insetY*2);
+    }
+
+    // A geometria da máscara NÃO depende de ela estar selecionada.
+    // Selecionar só muda a cor/z-index. Assim o retângulo permanece fixo
+    // exatamente sobre a mesma linha e o cursor das setas acompanha as bolhas.
+    const manual=deslocamentosMascara.get(idx) || {x:0,y:0};
+
+    const maskLeft = r.x*w + insetX + dx + manual.x;
+    const maskTop  = r.y*h + insetY + dy + manual.y;
+
+    m.style.left=maskLeft+'px';
+    m.style.top=maskTop+'px';
+    m.style.width=largura+'px';
+    m.style.height=altura+'px';
+
+    // Sem rótulo sobre a máscara: a cor e o painel lateral já identificam a pendência.
+    box.appendChild(m);
+  });
+  atualizarCursorMascara();
+}
+
+
+/* ---------- AJUSTE MANUAL DA MÁSCARA — ESTILO ABBYY ---------- */
+let dragMascara = null;
+
+$('masks').addEventListener('pointerdown', e => {
+  const m = e.target.closest('.mask');
+  if(!m) return;
+
+  const idx = Number(m.dataset.idx);
+  if(!Number.isInteger(idx) || !fila[idx]) return;
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  // Clicar em qualquer retângulo torna aquela pendência ativa novamente,
+  // mesmo que já tenha sido conferida. A correção anterior reaparece
+  // selecionada e pode ser revista.
+  if(idx !== atual){
+    // Seleciona a pendência sem reposicionar/centralizar a folha.
+    // O retângulo permanece exatamente onde já estava.
+    atual = idx;
+
+    $('contador').textContent = `Pendência ${atual + 1} de ${fila.length}`;
+    const o = fila[atual];
+
+    if(o.tipo === 'questao'){
+      $('titulo').textContent = 'Questão ' + o.questao;
+    }else if(o.tipo === 'versao'){
+      $('titulo').textContent = 'Versão da prova';
+    }else{
+      $('titulo').textContent =
+        o.item === 'geral' ? 'Número de inscrição' : 'Inscrição — posição ' + o.item;
+    }
+
+    if(o.status === 'vazio'){
+      $('motivo').textContent = 'Sem marcação detectada';
+    }else if(o.status === 'duvida'){
+      $('motivo').textContent = 'Leitura duvidosa / marcações próximas';
+    }else{
+      $('motivo').textContent = 'Conferência necessária';
+    }
+
+    $('leitura').textContent =
+      o.valor === '' ? 'BRANCO' :
+      o.valor === '?' ? 'DÚVIDA' : o.valor;
+
+    montarBotoes(o);
+    renderTodasMascaras();
+
+    // Atualiza apenas o recorte lateral, sem scroll automático da folha.
+    atualizarRecorte(o.regiao);
+
+    if(resolvidos.has(atual)){
+      $('contador').innerHTML += ' <span class="done">✓ conferida</span>';
+    }
+    return;
+  }
+
+  // Se já é a pendência atual, o gesto continua funcionando como arraste.
+  const atualOffset = deslocamentosMascara.get(idx) || {x:0,y:0};
+  dragMascara = {
+    idx,
+    startX:e.clientX,
+    startY:e.clientY,
+    baseX:atualOffset.x,
+    baseY:atualOffset.y
+  };
+
+  m.classList.add('dragging');
+  try{ m.setPointerCapture(e.pointerId); }catch(_){}
+});
+
+$('masks').addEventListener('pointermove', e => {
+  if(!dragMascara) return;
+
+  const dx = e.clientX - dragMascara.startX;
+  const dy = e.clientY - dragMascara.startY;
+
+  deslocamentosMascara.set(dragMascara.idx,{
+    x:dragMascara.baseX + dx,
+    y:dragMascara.baseY + dy
+  });
+
+  // Redesenha a máscara e o quadradinho usando o novo ponto.
+  renderTodasMascaras();
+});
+
+function encerrarDragMascara(){
+  if(!dragMascara) return;
+  dragMascara = null;
+  const m=$('masks').querySelector('.mask.current');
+  if(m) m.classList.remove('dragging');
+}
+
+$('masks').addEventListener('pointerup', encerrarDragMascara);
+$('masks').addEventListener('pointercancel', encerrarDragMascara);
+
+function atualizarCursorMascara(){
+  const old=$('masks').querySelector('.mask-cursor'); if(old) old.remove();
+  const o=fila[atual]; if(!o||!o.regiao) return;
+  const valor=selecaoTemporaria.has(atual)?selecaoTemporaria.get(atual):
+    (o.corrigido!==undefined&&o.corrigido!==null?String(o.corrigido):null);
+  if(valor===null||valor==='#') return;
+
+  let pos=-1,qtd=0;
+  if(o.tipo==='questao'){pos=['A','B','C','D','E'].indexOf(String(valor));qtd=5;}
+  else if(o.tipo==='versao'){pos=['V1','V2','V3','V4'].indexOf(String(valor));qtd=4;}
+  else if(o.tipo==='inscricao'&&o.item!=='geral'){pos=['0','1','2','3','4','5','6','7','8','9'].indexOf(String(valor));qtd=10;}
+  if(pos<0||!qtd) return;
+
+  const mask=$('masks').querySelector('.mask[data-idx="'+atual+'"]'); if(!mask) return;
+  const c=document.createElement('div'); c.className='mask-cursor';
+  const mw=mask.offsetWidth,mh=mask.offsetHeight;
+
+  // A região da questão representa a faixa completa das alternativas.
+  // Dividimos em células e desenhamos um quadrado centrado na bolha.
+  const margemX=Math.max(.5,mw*.006);
+  const utilW=Math.max(1,mw-margemX*2);
+  const celW=utilW/qtd;
+  const centroX=mask.offsetLeft+margemX+(pos+.5)*celW;
+  const centroY=mask.offsetTop+mh/2;
+
+  // O lado acompanha a altura útil da máscara, limitado pela largura da célula.
+  // Assim o marcador "abraça" a bolha em vez de preencher toda a coluna.
+  const lado=Math.max(7,Math.min(celW*.88,mh*.88));
+
+  c.style.left=(centroX-lado/2)+'px';
+  c.style.top=(centroY-lado/2)+'px';
+  c.style.width=lado+'px';
+  c.style.height=lado+'px';
+  $('masks').appendChild(c);
+}
+
+/* ---------- MÁSCARA / RECORTE ---------- */
+function atualizarRecorte(r){
+  if(!r || !$('sheet').naturalWidth) return;
+
+  const img = $('sheet');
+  const naturalW = img.naturalWidth;
+  const naturalH = img.naturalHeight;
+  const regionW = Math.max(1, r.w * naturalW);
+  const regionH = Math.max(1, r.h * naturalH);
+
+  // Mais contexto ao redor da região: ajuda a enxergar o número da questão.
+  const padX = Math.max(regionW * 0.42, naturalW * 0.010);
+  const padY = Math.max(regionH * 0.55, naturalH * 0.006);
+  const viewW = regionW + padX * 2;
+  const viewH = regionH + padY * 2;
+  const cropBoxW = 350;
+  const cropBoxH = 112;
+  const escala = Math.min(cropBoxW / viewW, cropBoxH / viewH);
+
+  $('crop').style.width = (naturalW * escala) + 'px';
+  $('crop').style.height = (naturalH * escala) + 'px';
+  $('crop').style.left = (-((r.x * naturalW) - padX) * escala + 6) + 'px';
+  $('crop').style.top = (-((r.y * naturalH) - padY) * escala + 6) + 'px';
+}
+
+function posicionarMask(r){
+  renderTodasMascaras();
+  atualizarRecorte(r);
+
+  if(!r || !$('sheet').naturalWidth) return;
+
+  requestAnimationFrame(() => {
+    const viewer = $('viewer');
+    const atualMask = $('masks').querySelector('.mask.current');
+    if(!atualMask) return;
+
+    const viewerRect = viewer.getBoundingClientRect();
+    const maskRect = atualMask.getBoundingClientRect();
+    const dx = maskRect.left - viewerRect.left - viewer.clientWidth * .42;
+    const dy = maskRect.top - viewerRect.top - viewer.clientHeight * .40;
+    viewer.scrollBy({left:dx, top:dy, behavior:'smooth'});
+  });
+}
+
+/* ---------- BOTÕES ---------- */
+function opcoesDaPendencia(o){
+  if(o.tipo === 'questao') return ['A','B','C','D','E','#'];
+  if(o.tipo === 'versao') return ['V1','V2','V3','V4'];
+  return ['0','1','2','3','4','5','6','7','8','9','#'];
+}
+
+function selecaoInicial(o){
+  if(selecaoTemporaria.has(atual)) return selecaoTemporaria.get(atual);
+
+  // Ao voltar numa pendência já conferida, a correção anterior reaparece
+  // selecionada e pode ser alterada normalmente.
+  if(o.corrigido !== undefined && o.corrigido !== null){
+    return String(o.corrigido);
+  }
+
+  let v = null;
+
+  if(o.tipo === 'questao'){
+    if(['A','B','C','D','E'].includes(o.valor)) v = o.valor;
+    else if(['multipla','múltipla','multiplo','múltiplo'].includes(String(o.status || '').toLowerCase())) v = '#';
+  }else if(o.tipo === 'versao'){
+    if(['V1','V2','V3','V4'].includes(o.valor)) v = o.valor;
+  }else if(o.tipo === 'inscricao' && o.item !== 'geral'){
+    if(/^\d$/.test(String(o.valor ?? ''))) v = String(o.valor);
+  }
+
+  if(v !== null) selecaoTemporaria.set(atual, v);
+  return v;
+}
+
+function selecionarValor(valor){
+  if(!fila.length) return;
+  selecaoTemporaria.set(atual, valor);
+  montarBotoes(fila[atual]);
+  atualizarCursorMascara();
+}
+
+function moverSelecao(direcao){
+  const o = fila[atual];
+  if(!o) return;
+
+  const opcoes = opcoesDaPendencia(o);
+  if(!opcoes.length) return;
+
+  let valor = selecaoInicial(o);
+  let idx = opcoes.indexOf(valor);
+
+  if(idx < 0){
+    idx = direcao > 0 ? 0 : opcoes.length - 1;
+  }else{
+    idx = (idx + direcao + opcoes.length) % opcoes.length;
+  }
+
+  selecionarValor(opcoes[idx]);
+}
+
+function montarBotoes(o){
+  const choices = $('choices');
+  choices.className = 'choices';
+
+  if(o.tipo === 'inscricao' && o.item === 'geral'){
+    choices.classList.add('manual-inscricao');
+    choices.innerHTML = `
+      <input id="inscricaoManual" type="text" inputmode="numeric"
+             value="${esc(resultado.inscricao || '')}"
+             maxlength="12"
+             style="height:36px;border:1px solid #cbd5e1;border-radius:7px;padding:0 9px;font-size:15px;font-weight:700">
+      <button type="button" class="primary"
+              onclick="confirmarInscricaoManual()">Confirmar</button>`;
+    return;
+  }
+
+  let valores = opcoesDaPendencia(o);
+  if(o.tipo === 'inscricao'){
+    valores = ['0','1','2','3','4','5','6','7','8','9','#'];
+    choices.classList.add('inscricao-digitos');
+  }else if(o.tipo === 'versao'){
+    choices.classList.add('versao-opcoes');
+  }
+
+  const selecionado = selecaoInicial(o);
+
+  choices.innerHTML = valores.map(v => {
+    const ativo = selecionado === v ? ' selected' : '';
+    const multi = v === '#' ? ' multi' : '';
+    const titulo = v === '#' ? ' title="Múltipla marcação / leitura inválida"' : '';
+    return `<button type="button" class="${ativo}${multi}"${titulo}
+                    onclick="selecionarValor('${v}')">${v}</button>`;
+  }).join('');
+}
+
+function confirmarInscricaoManual(){
+  const input = $('inscricaoManual');
+  if(!input) return;
+  const valor = input.value.replace(/\D/g,'');
+  if(!valor) return alert('Informe o número de inscrição correto.');
+  resultado.inscricao = valor;
+  corrigir(valor);
+}
+
+
+/* ---------- REVISÃO ---------- */
+function corrigir(valor){
+  if(!fila.length) return;
+
+  const o = fila[atual];
+
+  o.corrigido = valor;
+  o.resolvido = true;
+  resolvidos.add(atual);
+  selecaoTemporaria.delete(atual);
+
+  if(o.tipo === 'questao'){
+    resultado.respostas[o.questao] = valor;
+  }else if(o.tipo === 'versao'){
+    resultado.versao = valor;
+  }else if(o.tipo === 'inscricao'){
+    if(o.item === 'geral') resultado.inscricao = valor;
+    else atualizarInscricaoCorrigida(o, valor);
+  }
+
+  const total = fila.length;
+
+  if(resolvidos.size < total){
+    let prox = atual;
+
+    for(let i=1;i<=total;i++){
+      const candidato = (atual + i) % total;
+      if(!resolvidos.has(candidato)){
+        prox = candidato;
+        break;
+      }
+    }
+
+    atual = prox;
+  }
+
+  render();
+}
+
+function aceitarAtual(){
+  if(!fila.length) return;
+
+  const o = fila[atual];
+
+  if(o.tipo === 'inscricao' && o.item === 'geral'){
+    confirmarInscricaoManual();
+    return;
+  }
+
+  if(selecaoTemporaria.has(atual)){
+    corrigir(selecaoTemporaria.get(atual));
+    return;
+  }
+
+  /*
+   * Se a leitura automática já é concreta, Enter aceita.
+   * Dúvida/vazio sem escolha continua exigindo decisão do operador.
+   */
+  if(o.valor === '' || o.valor === '?') return;
+
+  corrigir(o.valor);
+}
+
+
+function proxima(){
+  if(!fila.length) return;
+  atual = (atual + 1) % fila.length;
+  render();
+}
+
+function anterior(){
+  if(!fila.length) return;
+  atual = (atual - 1 + fila.length) % fila.length;
+  render();
+}
+
+$('proximo').addEventListener('click', proxima);
+$('anterior').addEventListener('click', anterior);
+
+/* ---------- ZOOM REAL DA FOLHA ---------- */
+function calcularTamanhoAjustado(){
+  const img = $('sheet');
+  const viewer = $('viewer');
+  if(!img.naturalWidth || !img.naturalHeight) return;
+
+  const maxW = Math.max(200, viewer.clientWidth - 28);
+  const maxH = Math.max(200, viewer.clientHeight - 28);
+  const escalaFit = Math.min(
+    maxW / img.naturalWidth,
+    maxH / img.naturalHeight
+  );
+
+  baseSheetWidth = Math.max(1, Math.round(img.naturalWidth * escalaFit));
+  baseSheetHeight = Math.max(1, Math.round(img.naturalHeight * escalaFit));
+}
+
+function aplicarZoom(ancoraX = null, ancoraY = null){
+  const viewer = $('viewer');
+  const img = $('sheet');
+
+  if(!baseSheetWidth || !baseSheetHeight) calcularTamanhoAjustado();
+  if(!baseSheetWidth || !baseSheetHeight) return;
+
+  const antesW = img.clientWidth || baseSheetWidth;
+  const antesH = img.clientHeight || baseSheetHeight;
+
+  const relX = ancoraX === null
+    ? (viewer.scrollLeft + viewer.clientWidth / 2) / Math.max(1, antesW)
+    : (viewer.scrollLeft + ancoraX) / Math.max(1, antesW);
+
+  const relY = ancoraY === null
+    ? (viewer.scrollTop + viewer.clientHeight / 2) / Math.max(1, antesH)
+    : (viewer.scrollTop + ancoraY) / Math.max(1, antesH);
+
+  img.style.width = Math.round(baseSheetWidth * zoomAtual) + 'px';
+  img.style.height = Math.round(baseSheetHeight * zoomAtual) + 'px';
+
+  $('zoomTxt').textContent = Math.round(zoomAtual * 100) + '%';
+
+  requestAnimationFrame(() => {
+    renderTodasMascaras();
+
+    const novoW = img.clientWidth;
+    const novoH = img.clientHeight;
+    const alvoX = ancoraX === null ? viewer.clientWidth / 2 : ancoraX;
+    const alvoY = ancoraY === null ? viewer.clientHeight / 2 : ancoraY;
+
+    viewer.scrollLeft = Math.max(0, relX * novoW - alvoX);
+    viewer.scrollTop = Math.max(0, relY * novoH - alvoY);
+  });
+}
+
+function ajustarImagem(){
+  zoomAtual = 1;
+  calcularTamanhoAjustado();
+  aplicarZoom();
+  $('viewer').scrollLeft = 0;
+  $('viewer').scrollTop = 0;
+}
+
+$('mais').addEventListener('click', () => {
+  zoomAtual = Math.min(3, +(zoomAtual + .1).toFixed(2));
+  aplicarZoom();
+});
+
+$('menos').addEventListener('click', () => {
+  zoomAtual = Math.max(.5, +(zoomAtual - .1).toFixed(2));
+  aplicarZoom();
+});
+
+$('ajustar').addEventListener('click', () => {
+  ajustarImagem();
+  render();
+});
+
+/*
+ * Ctrl + roda do mouse sobre a folha:
+ * zoom real do documento, mantendo aproximadamente o ponto sob o mouse.
+ */
+$('viewer').addEventListener('wheel', e => {
+  if(!e.ctrlKey) return;
+
+  e.preventDefault();
+
+  const rect = $('viewer').getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  const passo = e.deltaY < 0 ? .1 : -.1;
+  zoomAtual = Math.max(.5, Math.min(3, +(zoomAtual + passo).toFixed(2)));
+  aplicarZoom(x, y);
+}, {passive:false});
+
+/*
+ * O zoom do próprio navegador altera o tamanho útil da viewport.
+ * Ao redimensionar, recalculamos o "Ajustar" quando a folha está em 100%.
+ */
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if(!resultado || !$('sheet').naturalWidth) return;
+    if(Math.abs(zoomAtual - 1) < 0.001){
+      ajustarImagem();
+      render();
+    }else{
+      renderTodasMascaras();
+    }
+  }, 120);
+});
+
+/* ---------- TECLADO — ESTILO ESTAÇÃO ABBYY ---------- */
+document.addEventListener('keydown', e => {
+  if(!resultado || !fila.length) return;
+
+  const alvo = e.target;
+  const digitando = alvo && ['INPUT','TEXTAREA','SELECT'].includes(alvo.tagName);
+
+  if(e.key === 'F4'){
+    e.preventDefault();
+    e.shiftKey ? anterior() : proxima();
+    return;
+  }
+
+  if(digitando) return;
+
+  const o = fila[atual];
+  if(!o) return;
+
+  /*
+   * Nas alternativas, ←/→ percorrem:
+   * A, B, C, D, E, #
+   *
+   * # = múltipla marcação / questão anulada na conferência.
+   */
+  if(e.key === 'ArrowRight'){
+    e.preventDefault();
+    moverSelecao(1);
+    return;
+  }
+
+  if(e.key === 'ArrowLeft'){
+    e.preventDefault();
+    moverSelecao(-1);
+    return;
+  }
+
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    aceitarAtual();
+    return;
+  }
+
+  const k = e.key.toUpperCase();
+
+  if(o.tipo === 'questao' && ['A','B','C','D','E'].includes(k)){
+    e.preventDefault();
+    selecionarValor(k);
+    return;
+  }
+
+  if(o.tipo === 'questao' && (e.key === '#' || e.code === 'NumpadMultiply')){
+    e.preventDefault();
+    selecionarValor('#');
+    return;
+  }
+
+  if(o.tipo === 'versao' && ['1','2','3','4'].includes(e.key)){
+    e.preventDefault();
+    selecionarValor('V' + e.key);
+    return;
+  }
+
+  if(o.tipo === 'inscricao' && o.item !== 'geral' && /^\d$/.test(e.key)){
+    e.preventDefault();
+    selecionarValor(e.key);
+  }
+});
+
+/* ---------- UTIL ---------- */
+function esc(v){
+  return String(v ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'
+  }[c]));
+}
+
+carregarProjetos();
+</script>
+</body>
+</html>
