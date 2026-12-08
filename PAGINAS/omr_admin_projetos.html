@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-br">
-<head>
+<head><script>document.documentElement.style.visibility="hidden";fetch("https://apisec.secauxiliar.com.br/sec/auth_me.php",{credentials:"include",cache:"no-store"}).then(r=>r.json()).then(j=>{if(!j.ok||!j.user)throw Error();document.documentElement.style.visibility=""}).catch(()=>location.replace("https://www.secauxiliar.com.br/"));</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
@@ -202,7 +202,7 @@ small{
     grid-template-columns:1fr;
   }
 }
-</style>
+.box.ocr{border-color:#d97706;background:#d9770615}.box.recorte{border-color:#15803d;background:#15803d0b}.box.marcador{border-color:#64748b;background:#64748b15}</style>
 </head>
 
 <body>
@@ -222,7 +222,7 @@ small{
       + Novo projeto
     </button>
 
-    <h3>Projetos</h3>
+    <button onclick="duplicar()">Duplicar projeto aberto</button><h3>Projetos</h3>
 
     <div id="lista"></div>
 
@@ -321,7 +321,7 @@ small{
           <label>Código</label>
           <input id="ccodigo">
 
-          <label>Tipo</label>
+          <label>Tipo</label><small>Dissertativo: use códigos MATRICULA, COD_PROVA, RODAPE, RECORTE_1, RECORTE_2, MARCA_SE, MARCA_SD, MARCA_IE, MARCA_ID, MARCA_ORIENTACAO. Para OCR, recorte e marcador, use os códigos indicados.</small>
 
           <select id="ctipo">
             <option value="grade">Grade</option>
@@ -329,6 +329,7 @@ small{
             <option value="versao">Versão</option>
             <option value="numero">Número</option>
             <option value="area">Área</option>
+<option value="ocr">Texto — OCR</option><option value="recorte">Recorte</option><option value="marcador">Marcador</option>
           </select>
 
           <label>Linhas</label>
@@ -504,6 +505,11 @@ async function listar(){
    NOVO PROJETO
    ========================================================= */
 
+function duplicar(){
+ if(!projeto.id || projeto.evento!=="SEC_OMR_ADMIN") return alert("Abra um projeto administrativo salvo.");
+ if(!confirm("Duplicar o projeto sem alterar o original?"))return;
+ projeto=JSON.parse(JSON.stringify(projeto)); projeto.id=0; projeto.nome=nome.value+" — cópia"; nome.value=projeto.nome; sel=-1; loadForm(); render();
+}
 function novo(){
   document.querySelectorAll("button").forEach(b=>{if(["salvar()","upload()"].includes(b.getAttribute("onclick"))) b.disabled=false;});
 
@@ -990,7 +996,7 @@ function render(){
         document.createElement('div');
 
       d.className =
-        'box' +
+        'box' + (c.codigo==='RODAPE'?' ocr':/^RECORTE_/.test(c.codigo)?' recorte':/^MARCA_/.test(c.codigo)?' marcador':'') +
         (i === sel ? ' selected' : '');
 
       d.dataset.index =
@@ -1115,7 +1121,7 @@ function loadForm(){
     c.codigo || '';
 
   ctipo.value =
-    c.tipo || 'grade';
+    c.tipo==='area' && c.codigo==='RODAPE' ? 'ocr' : c.tipo==='area' && /^RECORTE_[12]$/.test(c.codigo) ? 'recorte' : c.tipo==='area' && /^MARCA_/.test(c.codigo) ? 'marcador' : c.tipo || 'grade';
 
   linhas.value =
     c.linhas || 1;
@@ -1167,7 +1173,7 @@ function aplicarCampo(){
       );
 
   c.tipo =
-    ctipo.value;
+    ["ocr","recorte","marcador"].includes(ctipo.value) ? "area" : ctipo.value;
 
   c.linhas =
     Math.max(
@@ -1341,6 +1347,12 @@ async function salvar(){
   }
 
 
+  if(projeto.campos.some(c=>c.codigo=== "RODAPE")){
+    const codes=projeto.campos.map(c=>c.codigo);
+    const required=["RODAPE","RECORTE_1","RECORTE_2","MARCA_SE","MARCA_SD","MARCA_IE","MARCA_ID","MARCA_ORIENTACAO"];
+    if(codes.includes("MATRICULA")||codes.includes("COD_PROVA"))required.push("MATRICULA","COD_PROVA");
+    if(new Set(codes).size!==codes.length || required.some(k=>!codes.includes(k)))return alert("Confira códigos únicos e campos obrigatórios: "+required.join(", "));
+  }
   projeto.nome =
     nome.value.trim();
 
