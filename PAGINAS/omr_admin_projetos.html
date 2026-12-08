@@ -202,7 +202,18 @@ small{
     grid-template-columns:1fr;
   }
 }
-.box.ocr{border-color:#d97706;background:#d9770615}.box.recorte{border-color:#15803d;background:#15803d0b}.box.marcador{border-color:#64748b;background:#64748b15}</style>
+.box.ocr{border-color:#d97706;background:#d9770615}.box.recorte{border-color:#15803d;background:#15803d0b}.box.marcador{border-color:#64748b;background:#64748b15}
+.box{cursor:move}
+.box .resize-handle{position:absolute;width:10px;height:10px;background:#fff;border:1px solid #0b3b78;z-index:8;touch-action:none}
+.box .resize-handle[data-edge="nw"]{left:-6px;top:-6px;cursor:nwse-resize}
+.box .resize-handle[data-edge="n"]{left:50%;top:-6px;transform:translateX(-50%);cursor:ns-resize}
+.box .resize-handle[data-edge="ne"]{right:-6px;top:-6px;cursor:nesw-resize}
+.box .resize-handle[data-edge="e"]{right:-6px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.box .resize-handle[data-edge="se"]{right:-6px;bottom:-6px;cursor:nwse-resize}
+.box .resize-handle[data-edge="s"]{left:50%;bottom:-6px;transform:translateX(-50%);cursor:ns-resize}
+.box .resize-handle[data-edge="sw"]{left:-6px;bottom:-6px;cursor:nesw-resize}
+.box .resize-handle[data-edge="w"]{left:-6px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+</style>
 </head>
 
 <body>
@@ -275,9 +286,9 @@ small{
     <div class="ajuda">
       <small>
         <b>Botão esquerdo + arrastar:</b> criar região ·
-        <b>Clique esquerdo:</b> selecionar região ·
+        <b>Clique:</b> selecionar · <b>Arrastar quadro:</b> mover · <b>Alças:</b> redimensionar · <b>Setas:</b> ajuste fino (Shift: 10 pixels) ·
         <b>Delete:</b> excluir região selecionada ·
-        <b>Esc:</b> cancelar desenho
+        <b>Esc:</b> cancelar desenho ou movimento
       </small>
     </div>
 
@@ -982,6 +993,50 @@ function cancelarDesenho(){
    RENDERIZAR REGIÕES
    ========================================================= */
 
+// Ajuste geométrico: altera exclusivamente x, y, w, h.
+let ajuste = null;
+const limitar = (v,a,b)=>Math.max(a,Math.min(b,v));
+function geometria(c){return {x:+c.x,y:+c.y,w:+c.w,h:+c.h};}
+function calcularAjuste(g,edge,dx,dy,minW,minH){
+  let {x,y,w,h}=g;
+  if(edge==='move')return {x:limitar(x+dx,0,1-w),y:limitar(y+dy,0,1-h),w,h};
+  let r=x+w,b=y+h;
+  if(edge.includes('w'))x=limitar(x+dx,0,r-minW);
+  if(edge.includes('e'))r=limitar(r+dx,x+minW,1);
+  if(edge.includes('n'))y=limitar(y+dy,0,b-minH);
+  if(edge.includes('s'))b=limitar(b+dy,y+minH,1);
+  return {x,y,w:r-x,h:b-y};
+}
+function iniciarAjuste(e,i,edge){
+  const r=base.getBoundingClientRect();
+  if(!base.complete||!base.naturalWidth||!r.width||!r.height)return;
+  ajuste={projeto,c:projeto.campos[i],i,edge,g:geometria(projeto.campos[i]),cx:e.clientX,cy:e.clientY,r};
+}
+function mostrarAjuste(c,i){
+  const d=stage.querySelector('.box[data-index="'+i+'"]');
+  if(d)for(const [k,v] of Object.entries({left:c.x,top:c.y,width:c.w,height:c.h}))d.style[k]=(v*100)+'%';
+}
+function moverAjuste(e){
+  if(!ajuste)return;
+  const a=ajuste;
+  if(a.projeto!==projeto||projeto.campos[a.i]!==a.c){ajuste=null;return;}
+  const r=base.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  const dx=(e.clientX-r.left)/r.width-(a.cx-a.r.left)/a.r.width;
+  const dy=(e.clientY-r.top)/r.height-(a.cy-a.r.top)/a.r.height;
+  Object.assign(a.c,calcularAjuste(a.g,a.edge,dx,dy,Math.min(a.g.w,0.005),Math.min(a.g.h,0.005)));
+  mostrarAjuste(a.c,a.i);
+}
+function finalizarAjuste(cancelar=false){
+  if(!ajuste)return;
+  const a=ajuste; ajuste=null;
+  if(cancelar)Object.assign(a.c,a.g);
+  if(a.projeto===projeto)render();
+}
+window.addEventListener('mousemove',moverAjuste);
+window.addEventListener('mouseup',e=>{if(e.button===0)finalizarAjuste();});
+window.addEventListener('blur',()=>finalizarAjuste(true));
+
 function render(){
 
   stage
@@ -1023,28 +1078,21 @@ function render(){
         Seleciona a região.
       */
 
-      d.addEventListener(
-        'mousedown',
-        function(e){
-
-          /*
-            SOMENTE botão esquerdo.
-          */
-
-          if(e.button !== 0){
-            return;
-          }
-
-          e.stopPropagation();
-
-          sel = i;
-
-          loadForm();
-          render();
-
+      if(i === sel && projeto.evento === 'SEC_OMR_ADMIN'){
+        for(const edge of ['nw','n','ne','e','se','s','sw','w']){
+          const h=document.createElement('div');
+          h.className='resize-handle'; h.dataset.edge=edge;
+          d.appendChild(h);
         }
-      );
-
+      }
+      d.addEventListener('mousedown', e=>{
+        if(e.button!==0)return;
+        e.stopPropagation(); e.preventDefault();
+        if(document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        const edge=e.target.closest('.resize-handle')?.dataset.edge || 'move';
+        sel=i; loadForm(); render();
+        if(projeto.evento==='SEC_OMR_ADMIN') iniciarAjuste(e,i,edge);
+      });
 
       stage.appendChild(d);
 
@@ -1265,6 +1313,7 @@ document.addEventListener(
 
     if(e.key === 'Escape'){
 
+      finalizarAjuste(true);
       cancelarDesenho();
 
       return;
@@ -1286,6 +1335,16 @@ document.addEventListener(
       tag === 'input' ||
       tag === 'textarea' ||
       tag === 'select';
+
+    if(!digitando && !e.target.isContentEditable && !e.ctrlKey && !e.altKey && !e.metaKey && !ajuste && !start && projeto.evento==='SEC_OMR_ADMIN' && projeto.campos[sel] && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key) && base.naturalWidth && base.naturalHeight){
+      e.preventDefault();
+      const c=projeto.campos[sel], n=e.shiftKey?10:1;
+      const dx=(e.key==='ArrowRight'?n:e.key==='ArrowLeft'?-n:0)/base.naturalWidth;
+      const dy=(e.key==='ArrowDown'?n:e.key==='ArrowUp'?-n:0)/base.naturalHeight;
+      Object.assign(c,calcularAjuste(geometria(c),'move',dx,dy,0,0));
+      mostrarAjuste(c,sel); return;
+    }
+
 
 
     if(
