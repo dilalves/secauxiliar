@@ -723,6 +723,7 @@
                 icon: '⇅',
                 page: 'PAGINAS/enviar_folhas_simulados.html'
               },
+              { label: 'Enviar dissertativos', icon: '⇅', page: 'PAGINAS/enviar_simulados_dissertativos.html' },
               {
                 label: 'Histórico',
                 icon: '◷',
@@ -890,7 +891,9 @@
                 page: 'PAGINAS/simulados_lotes.html',
                 nivel: 'admin',
                 adminOnly: true
-              }
+              },
+              { label: 'Conferência de lotes - dissertativos', icon: '▤', page: 'PAGINAS/conferencia_dissertativos.html', nivel: 'admin', adminOnly: true },
+              { label: 'Lotes dissertativos', icon: '▤', page: 'PAGINAS/simulados_dissertativos.html?central=1', nivel: 'admin', adminOnly: true }
             ]
           },
 
@@ -1282,6 +1285,10 @@
           omrScript.async = true;
           omrScript.onerror = () => console.warn('OMR dos simulados indisponível.');
           document.head.appendChild(omrScript);
+          const dissScript = document.createElement('script');
+          dissScript.src = '/simulados_dissertativos_autoprocessar.js?v=1';
+          dissScript.async = true;
+          document.head.appendChild(dissScript);
         }
       }
       catch (error) {
