@@ -173,7 +173,7 @@ async function dissDigital(m,host){try{
  const wrap=dissEl('div');wrap.className='diss-table-wrap';const table=dissEl('table');table.className='diss-summary';const head=table.createTHead().insertRow();
  for(const v of ['Prova',...nomes,'Total'])head.append(dissEl('th',v));
  const body=table.createTBody();
- for(const p of j.provas){const tr=body.insertRow(),info=tr.insertCell();info.append(dissEl('strong',p.codigo_oficial));const desc=dissEl('small',`${p.descricao} — ${p.data_aplicacao}`);info.append(desc);
+ for(const p of j.provas){const tr=body.insertRow(),info=tr.insertCell();info.append(dissEl('strong',p.codigo_oficial));const desc=dissEl('small',String(p.descricao??'').split(/\s*\|\s*referência\b/i)[0].trim());info.append(desc);
   let total=0,temNota=false,previstas=0,corrigidas=0;
   for(const d of p.disciplinas){previstas+=Number(d.previstas)||0;corrigidas+=Number(d.corrigidas)||0;if(d.nota!=null&&Number.isFinite(Number(d.nota))){total+=Number(d.nota);temNota=true;}}
   for(const nome of nomes){const td=tr.insertCell(),ds=p.disciplinas.filter(d=>d.disciplina===nome);if(!ds.length){td.textContent='—';td.title='Disciplina não prevista';continue;}
