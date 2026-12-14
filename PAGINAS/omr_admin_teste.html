@@ -6,11 +6,96 @@ const omrFetch=(url,opts={})=>fetch(url,{...opts,credentials:"include",cache:"no
 
 const AP='https://apisec.secauxiliar.com.br/sec/omr_admin_projetos.php', PROC='https://apisec.secauxiliar.com.br/sec/omr_admin_processar.php';let atual=null;
 const $=id=>document.getElementById(id);
+function projetoRed(p){
+  return p?.evento==='SEC_OMR_ADMIN' && /^REDA[ÇC][ÃA]O\s+INTERNA$/iu.test(p.nome.trim()) && !p.campos?.some(c=>c.codigo==='RODAPE');
+}
+function limparRed(){
+  $('status').textContent='Aguardando...';
+  for(const id of ['inscricao','versao','qtd','respostas','diag']) $(id).textContent='—';
+  $('dissInfo').replaceChildren();
+  document.querySelectorAll('.box').forEach(e=>e.remove());
+  const f=$('arquivo').files[0];
+  if(f){$('preview').onload=()=>boxes(atual?.campos);$('preview').src=URL.createObjectURL(f)}
+}
+function modoRed(){
+  $('lblIns').textContent='Matrícula';
+  $('lblVer').textContent='Código da redação';
+  $('lblQtd').textContent='Aluno';
+  $('lblResp').textContent='Conferência da folha';
+  $('dissInfo').hidden=false;
+  $('dissInfo').replaceChildren();
+}
+async function lerQR(img,campos){
+  if(!window.jsQR)await new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src='jsQR.js';s.onload=resolve;s.onerror=()=>reject(Error('Verifique o arquivo jsQR.js'));
+    document.head.append(s);
+  });
+  const f=campos.find(c=>/^QR_?CODE$/i.test(c.codigo));
+  const w=img.naturalWidth,h=img.naturalHeight;
+  for(const pad of [0,.2]){
+    const x=Math.max(0,Math.floor((+f.x-pad*f.w)*w)),y=Math.max(0,Math.floor((+f.y-pad*f.h)*h));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.min(w-x,Math.ceil(f.w*w*(1+2*pad)));
+    canvas.height=Math.min(h-y,Math.ceil(f.h*h*(1+2*pad)));
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(img,-x,-y);
+    const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+    const qr=window.jsQR(data.data,data.width,data.height);
+    if(qr)return qr.data.trim();
+  }
+  return '';
+}
+async function resultadoRed(j){
+  modoRed();
+  const info=(k,v)=>{
+    const d=document.createElement('div'),b=document.createElement('b'),t=document.createElement('div');
+    d.className='k';b.textContent=k;t.textContent=v;d.append(b,t);$('dissInfo').append(d);
+  };
+  info('Alinhamento',j.alinhamento_ok?'5 marcadores confirmados':'Não confirmado');
+  if(!j.alinhamento_ok){
+    $('status').textContent=j.status;
+    $('respostas').textContent='Confira a posição dos cinco marcadores.';
+    return;
+  }
+  const img=$('preview');
+  img.onload=null;img.src=j.imagem_alinhada;await img.decode();boxes(j.campos);
+  let raw='',falha='';
+  try{raw=await lerQR(img,j.campos)}catch(e){falha=e.message}
+  const qr=/^[0-9]{5}$/.test(raw)?raw:'',ocr=j.ocr||'';
+  const pend=[];
+  if(j.aviso_aluno)pend.push(j.aviso_aluno);
+  if(!/^\d{7}$/.test(j.matricula))pend.push('Confira as bolinhas da matrícula.');
+  if(falha)pend.push(falha);
+  if(raw&&!qr)pend.push('Formato de QR inesperado.');
+  const conflito=qr&&ocr&&qr!==ocr;
+  if(conflito)pend.push('QR e número impresso divergem.');
+  if(!qr)pend.push(ocr?'Confirme o código sugerido pelo OCR.':'Código não identificado.');
+  const codigo=conflito?'':qr||ocr;
+  $('inscricao').textContent=j.matricula;
+  $('versao').textContent=codigo||'—';
+  $('qtd').textContent=j.nome||'—';
+  info('Rotação aplicada',j.diagnostico.giro+'°');
+  info('QR Code',raw.slice(0,80)||'Não lido');
+  info('Número impresso (OCR)',ocr||j.diagnostico.ocr);
+  $('status').textContent=pend.length?'CONFERÊNCIA NECESSÁRIA':'LEITURA DE TESTE OK';
+  $('respostas').textContent=pend.join('\n')||(ocr?'QR e OCR coincidem.':'Identificação pelo QR. OCR sem confirmação.');
+  $('diag').textContent=JSON.stringify({...j.diagnostico,qr,pendencias:pend},null,2);
+}
 async function projetos(){try{let j=await(await omrFetch(AP+'?acao=listar')).json();$('projeto').innerHTML=(j.projetos||[]).map(p=>`<option value="${p.id}">${p.nome} — ${p.evento||''} (${p.qtd_campos} campos)</option>`).join('');await obter()}catch(e){$('diag').textContent=e.message}}
-async function obter(){if(!$('projeto').value)return;let j=await(await omrFetch(AP+'?acao=obter&id='+$('projeto').value)).json();atual=j.projeto;modoDiss(atual?.evento==='SEC_OMR_ADMIN'&&atual?.campos?.some(c=>c.codigo==='RODAPE'));}
+async function obter(){if(!$('projeto').value)return;let j=await(await omrFetch(AP+'?acao=obter&id='+$('projeto').value)).json();if((projetoRed(atual)||projetoRed(j.projeto))&&String(j.projeto?.id??$('projeto').value)!==$('projeto').value)return;
+const anterior=projetoRed(atual);atual=j.projeto;
+if(anterior||projetoRed(atual))limparRed();
+if(projetoRed(atual)){modoRed();return;}
+modoDiss(atual?.evento==='SEC_OMR_ADMIN'&&atual?.campos?.some(c=>c.codigo==='RODAPE'));}
 function boxes(cs){document.querySelectorAll('.box').forEach(x=>x.remove());(cs||[]).forEach(c=>{let d=document.createElement('div');d.className='box';d.style.cssText=`left:${+c.x*100}%;top:${+c.y*100}%;width:${+c.w*100}%;height:${+c.h*100}%`;const label=document.createElement("span");label.textContent=c.nome;d.appendChild(label);$('viewer').appendChild(d)})}
 function modoDiss(d){$('lblIns').textContent=d?'Matrícula':'Inscrição / Matrícula';$('lblVer').textContent=d?'Código da prova':'Versão / Código da prova';$('lblQtd').textContent=d?'Recortes extraídos':'Questões';$('lblResp').textContent=d?'Recortes das respostas':'Respostas';$('dissInfo').hidden=!d;$('dissInfo').textContent='';}
 function infoDiss(j){const el=$('dissInfo');for(const [k,v] of [['Lado',j.lado==='F'?'Frente':j.lado==='V'?'Verso':'Não identificado'],['Alinhamento',j.alinhamento_ok?'Validado':'Pendente'],['Orientação',j.alinhamento_ok?(j.diagnostico?.giro??0)+'°':'Não confirmada'],['Rodapé (OCR)',j.rodape||'Não lido'],['Validação do rodapé',j.rodape_validado?'Confirmado':'Pendente'],['OCR',j.diagnostico?.ocr||'Não executado']]){const d=document.createElement('div');d.className='k';const b=document.createElement('b');b.textContent=k;const t=document.createElement('div');t.textContent=v;d.append(b,t);el.append(d);}}
-$('projeto').onchange=obter;$('arquivo').onchange=()=>{let f=$('arquivo').files[0];if(f){$('preview').src=URL.createObjectURL(f);$('preview').onload=()=>boxes(atual?.campos)}};
-$('btn').onclick=async()=>{let f=$('arquivo').files[0];if(!f)return alert('Escolha uma folha preenchida.');$('btn').disabled=true;$('status').textContent='Processando...';try{let fd=new FormData();fd.append('arquivo',f);fd.append('projeto_id',$('projeto').value);let r=await omrFetch(PROC,{method:'POST',body:fd}),t=await r.text(),j;try{j=JSON.parse(t)}catch(e){throw Error('PHP não devolveu JSON:\n'+t)}$('diag').textContent=JSON.stringify(j.diagnostico||j,null,2);if(!j.ok)throw Error(j.erro||'Erro');$('status').textContent=j.status;$('inscricao').textContent=j.inscricao||'—';$('versao').textContent=j.versao||'—';modoDiss(!!j.dissertativo);if(j.dissertativo){infoDiss(j);$('inscricao').textContent=j.matricula||'—';$('versao').textContent=j.codigo_prova||'—';$('qtd').textContent=j.recortes.length; $('respostas').textContent=j.recortes.length?'': 'Nenhum recorte extraído';if(j.lado==='V'){$('inscricao').textContent='Herdada da frente';$('versao').textContent='Herdado da frente';} for(const c of j.recortes){const d=document.createElement('div');d.textContent='Questão '+(c.questao??'não identificada');const img=document.createElement('img');img.src=c.imagem;img.style.maxWidth='100%';d.appendChild(img);$('respostas').appendChild(d);} if(j.imagem_alinhada){$('preview').src=j.imagem_alinhada;$('preview').onload=()=>boxes(j.campos);} return;} let a=j.respostas||{};$('qtd').textContent=Object.keys(a).length;$('respostas').textContent=Object.entries(a).map(([q,v])=>String(q).padStart(2,'0')+' = '+(v||'?')).join('\n');boxes(j.campos||atual?.campos)}catch(e){$('status').textContent='ERRO';$('diag').textContent=e.message+'\n'+$('diag').textContent}finally{$('btn').disabled=false}};projetos();
+$('projeto').onchange=obter;$('arquivo').onchange=()=>{let f=$('arquivo').files[0];if(f){if(projetoRed(atual)){limparRed();return;}$('preview').src=URL.createObjectURL(f);$('preview').onload=()=>boxes(atual?.campos)}};
+$('btn').onclick=async()=>{let f=$('arquivo').files[0];if(!f)return alert('Escolha uma folha preenchida.');const red=projetoRed(atual);
+if(red){limparRed();$('projeto').disabled=$('arquivo').disabled=true;}
+$('btn').disabled=true;$('status').textContent='Processando...';try{let fd=new FormData();fd.append('arquivo',f);fd.append('projeto_id',$('projeto').value);let r=await omrFetch(PROC,{method:'POST',body:fd}),t=await r.text(),j;try{j=JSON.parse(t)}catch(e){throw Error('PHP não devolveu JSON:\n'+t)}$('diag').textContent=JSON.stringify(j.diagnostico||j,null,2);if(!j.ok)throw Error(j.erro||'Erro');
+if(j.redacao){await resultadoRed(j);return;}
+if(red)throw Error('Verifique a versão de omr_admin_processar.php');
+$('status').textContent=j.status;$('inscricao').textContent=j.inscricao||'—';$('versao').textContent=j.versao||'—';modoDiss(!!j.dissertativo);if(j.dissertativo){infoDiss(j);$('inscricao').textContent=j.matricula||'—';$('versao').textContent=j.codigo_prova||'—';$('qtd').textContent=j.recortes.length; $('respostas').textContent=j.recortes.length?'': 'Nenhum recorte extraído';if(j.lado==='V'){$('inscricao').textContent='Herdada da frente';$('versao').textContent='Herdado da frente';} for(const c of j.recortes){const d=document.createElement('div');d.textContent='Questão '+(c.questao??'não identificada');const img=document.createElement('img');img.src=c.imagem;img.style.maxWidth='100%';d.appendChild(img);$('respostas').appendChild(d);} if(j.imagem_alinhada){$('preview').src=j.imagem_alinhada;$('preview').onload=()=>boxes(j.campos);} return;} let a=j.respostas||{};$('qtd').textContent=Object.keys(a).length;$('respostas').textContent=Object.entries(a).map(([q,v])=>String(q).padStart(2,'0')+' = '+(v||'?')).join('\n');boxes(j.campos||atual?.campos)}catch(e){$('status').textContent='ERRO';$('diag').textContent=e.message+'\n'+$('diag').textContent}finally{if(red)$('projeto').disabled=$('arquivo').disabled=false;$('btn').disabled=false}};projetos();
 </script></body></html>
