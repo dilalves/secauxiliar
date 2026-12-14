@@ -1,0 +1,60 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Envio de redação • Objetivo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4fa;color:#112d52;font:16px/1.5 system-ui}header{background:#092952;color:white;border-bottom:4px solid #ffc82e}header div,main{max-width:540px;margin:auto;padding:18px}header div{display:flex;align-items:center;justify-content:space-between;font-size:13px}strong{font:bold italic 21px Arial;letter-spacing:-1px}small{color:#175da3;font-weight:700;letter-spacing:1.5px}h1{font-size:29px;letter-spacing:-1px;margin:5px 0}p{color:#49617b;margin:6px 0 16px}section{background:white;border-radius:19px;padding:20px;box-shadow:0 5px 22px #1029500c;margin-top:15px}button,input{font:inherit;padding:14px;border:1px solid #b7cce0;border-radius:12px;width:100%;margin:6px 0;background:white;color:#104987}button{cursor:pointer;font-weight:700}button.primary{background:#0754ac;color:white;border:0}button:disabled{opacity:.5}svg{display:block;margin:0 auto 16px;max-width:100%}#box{position:relative;width:84%;margin:22px auto}canvas{width:100%;display:block}.dot{position:absolute;transform:translate(-50%,-50%);background:#ffce33;border:3px solid #103969;width:32px;height:32px;border-radius:50%;touch-action:none}#notice{color:#96320d;font-weight:600}#themes{background:#eef6ff;border-radius:12px;padding:14px;margin-bottom:18px;white-space:pre-line;overflow-wrap:anywhere}label{display:block;font-weight:600;margin:12px 0}input[type=checkbox]{width:20px;height:20px;vertical-align:middle}#preview{width:100%;cursor:zoom-in}dialog{padding:0;width:96vw;max-width:96vw}dialog img{width:100%;min-width:860px}dialog button{position:sticky;top:0;left:0;width:auto}footer{text-align:center;font-size:13px;color:#536980;margin:18px}
+
+#live{position:fixed;inset:0;z-index:5;background:#071a31;color:white;padding:12px 12px max(12px,env(safe-area-inset-bottom));overflow:auto;margin:0;border-radius:0;text-align:center}
+#live:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px}
+#frame{position:relative;width:min(95vw,49vh,490px);width:min(95vw,49dvh,490px);aspect-ratio:478/640;flex:none;overflow:hidden;border-radius:12px;background:#192f46}
+#frame video,#frame svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#frame svg{filter:drop-shadow(0 1px 2px #00172d)}
+#frame rect{stroke:#ffcf43;stroke-width:3;fill:none}
+#frame rect.hit{stroke:#39ffae}
+#tools,#tags{display:flex;gap:8px;width:min(100%,460px);justify-content:center}
+#tools button{font-size:14px;padding:10px 6px;margin:0}
+#tags span{background:#193654;padding:6px 9px;border-radius:8px;color:#ffdc78;font-size:13px}
+#tags .hit{color:#65f6be}
+#hint{font-size:15px;max-width:420px;min-height:3em}
+#mat{font-size:22px;letter-spacing:3px}
+#live progress{accent-color:#58ebaf;width:min(85%,350px);height:8px}
+</style>
+<header><div><strong>OBJETIVO</strong>Central do Aluno</div></header>
+<main><small id="step">ETAPA 1 DE 3</small><h1 id="title">Envie sua redação</h1>
+<section id="start">
+<svg viewBox="0 0 300 165" width="300" aria-hidden="true"><rect width="300" height="165" rx="16" fill="#edf5ff"/><g stroke="#0957a8" stroke-width="3" fill="none"><path d="M76 46V17H105M195 17H224V46M224 119V148H195M105 148H76V119"/><rect x="104" y="14" width="92" height="137" rx="4" fill="white" stroke-width="1.5"/><path d="M117 31h31M117 39h20M117 60h66M117 72h66M117 84h66M117 96h66M117 108h66M117 120h42" stroke="#94b5dc"/><path d="M166 29h14v14h-14zM171 36h4"/></g><path stroke="#ffbc0a" stroke-width="4" d="M62 78H238"/></svg>
+<p>Coloque a folha em uma superfície plana e bem iluminada. Não precisa destacar. Encaixe os quadrados pretos na guia. Mantenha o celular parado até a captura automática. Você confere tudo antes de enviar.</p>
+<button class="primary" id="shoot">Abrir câmera com guia</button><button id="choose">Escolher foto da galeria</button>
+<input hidden type="file" accept="image/*" capture="environment" id="camera"><input hidden type="file" accept="image/*" id="photo">
+</section>
+
+<section hidden id="live">
+<b>Enquadre a folha de redação</b>
+<div id="frame"><video muted playsinline autoplay id="video"></video>
+<svg viewBox="0 0 478 640" aria-hidden="true">
+<path d="M53 30H453V600H53Z" fill="none" stroke="white" stroke-width="2" stroke-dasharray="8 8" opacity=".8"/>
+<rect x="37" y="14" width="32" height="32" rx="6"/><rect x="437" y="14" width="32" height="32" rx="6"/>
+<rect x="437" y="584" width="32" height="32" rx="6"/><rect x="37" y="584" width="32" height="32" rx="6"/>
+<rect x="98" y="75" width="59" height="59" rx="7"/><rect x="350" y="59" width="108" height="80" rx="7"/>
+<rect x="41" y="123" width="24" height="24" rx="5"/>
+</svg></div>
+<div id="tags"><span>Marcas</span><span>QR Code</span><span>Matrícula</span></div>
+<progress id="stability" max="3" value="0"></progress>
+<div id="hint" role="status">Aguardando a câmera…</div>
+<div id="tools"><button id="cancel">Voltar</button><button id="manual">Captura manual</button></div>
+</section>
+<section hidden id="adjust"><p>Arraste os pontos amarelos até os centros dos quatro quadrados pretos dos cantos. Deixe o cabeçalho para cima.</p><div id="box"><canvas id="source"></canvas></div>
+<button id="rotate">Girar 90°</button><button class="primary" id="next">Ler QR Code e conferir</button><button class="back">Usar outra foto</button></section>
+<section hidden id="review"><div id="themes"></div>
+<form id="identity"><p id="read"></p><label>Matrícula<input required id="mat" maxlength="7" autocomplete="off" inputmode="numeric" pattern="[0-9]{7}" placeholder="7 dígitos"></label>
+<p>Se o código do simulado estiver errado, fotografe a folha correta.</p>
+<button class="primary">Confirmar código e matrícula</button></form>
+<button id="edit">Ajustar foto</button><button class="back">Fotografar novamente</button></section>
+<section hidden id="inspect"><b id="summary"></b><p>Confira se o texto está nítido, da primeira à última linha.</p>
+<canvas id="preview" tabindex="0" role="button" aria-label="Ampliar folha"></canvas><button id="zoom">Ampliar para conferir</button>
+<form id="form"><label><input type="checkbox" required id="ok"> A imagem está completa e legível.</label>
+<button class="primary" id="send">Enviar redação</button></form>
+<button id="correct">Revisar dados</button><button class="back">Fotografar novamente</button></section>
+<section hidden id="done"><b id="receipt"></b><p>Guarde o protocolo. Para substituir a foto enquanto o envio aguarda integração, use este navegador enquanto a sessão estiver ativa.</p><button class="back">Voltar ao início</button></section>
+<p role="status" id="notice"></p><footer>SEC-AUXILIAR · Redações</footer></main>
+<dialog id="full"><button>Fechar</button><img alt="Folha ampliada"></dialog>
+<script src="redacao/jsQR.js"></script><script src="redacao/app.js?v=21"></script><script src="redacao/camera.js?v=21"></script></html>
