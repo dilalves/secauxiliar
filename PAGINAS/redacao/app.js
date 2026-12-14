@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), src=$('source'), dst=$('preview');
 const ctx=c=>c.getContext('2d',{willReadFrequently:true});
-let points,qr,omr,version;
+let points,qr,omr,version,unitRead='';
 function show(i){
  ['start','adjust','review','done','inspect'].forEach((s,n)=>$(s).hidden=n!==i);
  $('step').textContent=i===3?'CONCLUÍDO':'ETAPA '+([1,1,2,3,3][i])+' DE 3';
@@ -127,16 +127,22 @@ function align(fast=false){
   }
   if(match>bestRing){bestRing=match;offset=[dx/4,dy/4]}
  }
- omr='';
- if(bestRing/1120<.055)return;
- for(let row=0;row<7;row++){
-  const raw=Array.from({length:10},(_,i)=>dark(316.7+offset[0]+i*9.87,49.4+offset[1]+row*9.94,10));
+ function digits(x,y,rows){
+ let value='';
+
+ for(let row=0;row<rows;row++){
+  const raw=Array.from({length:10},(_,i)=>dark(x+offset[0]+i*9.87,y+offset[1]+row*9.94,10));
   const scores=raw.map((s,i)=>[s,i]).sort((a,b)=>b[0]-a[0]);
   const base=scores[5][0],range=Math.max(.25,1-base);
   if((scores[0][0]-base)/range<.38||(scores[1][0]-base)/range>.23||
-     (scores[0][0]-scores[1][0])/range<.26){omr='';break}
-  omr+=scores[0][1]
+     (scores[0][0]-scores[1][0])/range<.26)return '';
+  value+=scores[0][1]
  }
+ return value
+ }
+ omr=bestRing/1120>=.055?digits(316.7,49.4,7):'';
+ unitRead=fast?'':digits(191.8,79.3,4);
+
 }
 $('choose').onclick=()=>$('photo').click();
 for(const input of [$('camera'),$('photo')])input.onchange=()=>run('Preparando foto…',async()=>{
@@ -158,6 +164,8 @@ $('next').onclick=()=>run('Identificando a proposta…',async()=>{
 async function reviewData(){
  const t=await api(new URLSearchParams({qrcode:qr,acao:'tema'}));
  $('themes').textContent=['Código '+qr+' · '+t.tipoprova,t.caderno,t.tema1,t.tema2,t.tema3].filter(v=>v&&v!=='0').join('\n');
+ $('unit').value=unitRead;$('unit').required=false;
+ $('unitHint').textContent=unitRead?'Unidade lida na folha. Confira o código se você é do colégio. Para o curso, vale a unidade do cadastro.':'Se você é do colégio, digite o código da unidade. Para o curso, vale a unidade do cadastro.';
  $('mat').value=omr;$('ok').checked=false;version='';
  $('read').textContent=omr?'Matrícula lida na folha. Confira os sete dígitos.':'Digite os sete dígitos da sua matrícula.';
  show(2);
@@ -168,9 +176,10 @@ async function reviewData(){
 $('edit').onclick=()=>handles();
 $('identity').onsubmit=e=>{
  e.preventDefault(); $('ok').checked=false;
- $('summary').textContent='Código '+qr+' · Matrícula '+$('mat').value;show(4);
+ $('summary').textContent='Código '+qr+' · Matrícula '+$('mat').value+($('unit').value?' · Unidade informada '+$('unit').value:'');show(4);
  if(location.protocol==='file:')$('notice').textContent='Teste local. O envio está desativado.';
 };
+$('mat').oninput=()=>{$('unit').required=false};
 $('correct').onclick=()=>show(2);
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{src.width=dst.width=1;$('mat').value='';$('full').querySelector('img').removeAttribute('src');show(0)});
 $('preview').onclick=$('zoom').onclick=()=>{$('full').querySelector('img').src=dst.toDataURL('image/jpeg',.94);$('full').showModal()};
@@ -179,9 +188,12 @@ const jpg=c=>new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error
 $('form').onsubmit=e=>{
  e.preventDefault();run('Enviando sua redação…',async()=>{
  const m=$('mat').value,fd=new FormData();
- fd.set('qrcode',qr);fd.set('matricula',m);fd.set('origem',m===omr?'OMR':'MANUAL');fd.set('acao','enviar');
+ fd.set('codunid',$('unit').value);fd.set('qrcode',qr);fd.set('matricula',m);fd.set('origem',m===omr?'OMR':'MANUAL');fd.set('acao','enviar');
  fd.set('original',await jpg(src),'foto.jpg');fd.set('alinhada',await jpg(dst),'folha.jpg');
  let r=await api(fd);
+ if(r.pedir_unidade){
+  show(2);$('unit').required=true;$('unitHint').textContent='Confira a matrícula. Para continuar como aluno do colégio, informe os quatro dígitos da unidade.';$('unit').focus();return
+ }
  if(r.substituir){
   if(!confirm('Já existe uma redação aguardando integração. Substituir pela nova foto?')){$('notice').textContent='Envio anterior mantido.';return}
   fd.set('versao',r.substituir);r=await api(fd)
