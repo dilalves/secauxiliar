@@ -49,7 +49,7 @@ function corners(live=false){
    if(score<.23&&score<best[j]){points[j]=[x,y];best[j]=score}
   })
  }
- if(live)return best.map((score,i)=>score<.11&&Math.abs(points[i][0]-anchors[i][0])<=.034&&Math.abs(points[i][1]-anchors[i][1])<=.026);
+ if(live)return best.map((score,i)=>score<.19&&Math.abs(points[i][0]-anchors[i][0])<=.135&&Math.abs(points[i][1]-anchors[i][1])<=.133);
  handles(best);
 }
 function handles(best=[]){
@@ -64,11 +64,17 @@ function handles(best=[]){
  });
  show(1);if(best.includes(9))$('notice').textContent='Confira os pontos amarelos. Algumas marcas ficaram em dúvida.'
 }
+let project,offset=[0,0];
 function align(fast=false){
+ project=null;offset=[0,0];
  const w=src.width,h=src.height,[[a,b],[c,d],[e,f],[g,k]]=points.map(([x,y])=>[x*w,y*h]);
  if(Math.min(c-a,e-g)<w*.45||Math.min(k-b,f-d)<h*.48)throw Error('Ajuste os quatro pontos ou refaça a foto.');
  const A=c-e,B=g-e,C=a-c+e-g,D=d-f,E=k-f,F=b-d+f-k;
  const G=(C*E-B*F)/(A*E-B*D),H=(A*F-C*D)/(A*E-B*D);
+ project=(x,y)=>{
+  const u=(x-10)/400,v=(y-10)/570,z=1+G*u+H*v;
+  return [(a+(c-a+G*c)*u+(g-a+H*g)*v)/z/w*478,(b+(d-b+G*d)*u+(k-b+H*k)*v)/z/h*640]
+ };
  const data=ctx(src).getImageData(0,0,w,h).data;
  dst.width=420*4;dst.height=(fast?132:590)*4;
  const out=ctx(dst).createImageData(dst.width,dst.height);out.data.fill(255);
@@ -81,6 +87,21 @@ function align(fast=false){
  ctx(dst).putImageData(out,0,0);
  const crop=ctx(dst).getImageData(160,180,370,320);
  qr=jsQR(crop.data,crop.width,crop.height,{inversionAttempts:'dontInvert'})?.data.trim();
+ if(!qr){
+  // Segunda leitura com limiar local para o papel pouco iluminado.
+  const pix=crop.data,hist=new Uint32Array(256);
+  let total=0;
+  for(let j=0;j<pix.length;j+=4){hist[pix[j+1]]++;total+=pix[j+1]}
+  let n=0,sum=0,maximum=0,cut=128;
+  for(let i=0;i<255;i++){
+   n+=hist[i];sum+=i*hist[i];const other=pix.length/4-n;
+   if(!n||!other)continue;
+   const score=n*other*(sum/n-(total-sum)/other)**2;
+   if(score>maximum){maximum=score;cut=i}
+  }
+  for(let j=0;j<pix.length;j+=4)pix[j]=pix[j+1]=pix[j+2]=pix[j+1]>cut?255:0;
+  qr=jsQR(pix,crop.width,crop.height,{inversionAttempts:'dontInvert'})?.data.trim()
+ }
  if(!/^\d{5}$/.test(qr||''))throw Error('QR Code não identificado. Use a página com as linhas, confira os pontos e evite sombras.');
  function dark(x,y,r){
   let sum=0,n=0;
@@ -91,10 +112,29 @@ function align(fast=false){
  }
  for(const [x,y] of [[10,10],[410,10],[10,115.5],...(fast?[]:[[410,580],[10,580]])])
  if(dark(x,y,9)<.46)throw Error('Confira os quatro cantos. A marca acima da primeira linha também precisa aparecer.');
+ // Procura o deslocamento comum dos 70 contornos na imagem retificada.
+ const gray=(x,y)=>{
+  const j=4*(Math.round(y)*dst.width+Math.round(x));
+  return (out.data[j]+2*out.data[j+1]+out.data[j+2])/1020
+ };
+ const ring=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
+ let bestRing=-Infinity;
+ for(let dy=-14;dy<=14;dy+=2)for(let dx=-14;dx<=14;dx+=2){
+  let match=0;
+  for(let row=0;row<7;row++)for(let col=0;col<10;col++){
+   const x=(316.7+col*9.87)*4+dx,y=(49.4+row*9.94)*4+dy;
+   for(const [u,v] of ring)match+=gray(x+11*u,y+11*v)-gray(x+14.5*u,y+14.5*v)
+  }
+  if(match>bestRing){bestRing=match;offset=[dx/4,dy/4]}
+ }
  omr='';
+ if(bestRing/1120<.055)return;
  for(let row=0;row<7;row++){
-  const scores=Array.from({length:10},(_,i)=>[dark(316.7+i*9.87,49.4+row*9.94,10),i]).sort((a,b)=>b[0]-a[0]);
-  if(scores[0][0]<.55||scores[1][0]>.46||scores[0][0]-scores[1][0]<.25){omr='';break}
+  const raw=Array.from({length:10},(_,i)=>dark(316.7+offset[0]+i*9.87,49.4+offset[1]+row*9.94,10));
+  const scores=raw.map((s,i)=>[s,i]).sort((a,b)=>b[0]-a[0]);
+  const base=scores[5][0],range=Math.max(.25,1-base);
+  if((scores[0][0]-base)/range<.38||(scores[1][0]-base)/range>.23||
+     (scores[0][0]-scores[1][0])/range<.26){omr='';break}
   omr+=scores[0][1]
  }
 }

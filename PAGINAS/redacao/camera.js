@@ -1,7 +1,23 @@
 'use strict';
 const video=$('video'),marks=[...document.querySelectorAll('#frame rect')],tags=[...document.querySelectorAll('#tags span')];
 let stream,timer,serial=0,previous=null,count=0,lastFrame=-1;
+const border=document.querySelector('#frame path');
+const regions=[[10,10,14,14],[410,10,14,14],[410,580,14,14],[10,580,14,14],[84,85,30,30],[361,79,53,39],[10,115.5,11,11]];
+function track(flags){
+ const complete=flags.length===4&&flags.every(Boolean)&&project;
+ const map=complete?project:(x,y)=>[x+43,y+20];
+ border.setAttribute('d','M'+regions.slice(0,4).map(([x,y])=>map(x,y).join(',')).join('L')+'Z');
+ regions.forEach(([x,y,w,h],i)=>{
+  const el=marks[i];
+  el.style.visibility=i>=4&&!complete?'hidden':'visible';
+  if(i===5&&complete){x+=offset[0];y+=offset[1]}
+  const [a,b]=map(x,y),[c,d]=map(x+w,y),[e,f]=map(x,y+h);
+  el.setAttribute('x',-w);el.setAttribute('y',-h);el.setAttribute('width',2*w);el.setAttribute('height',2*h);
+  el.setAttribute('transform','matrix('+[(c-a)/w,(d-b)/w,(e-a)/h,(f-b)/h,a,b].join(' ')+')')
+ })
+}
 function statusGuide(flags=[],verified=false,number=false){
+ track(flags);
  const all=flags.length===4&&flags.every(Boolean)&&verified;
  marks.forEach((el,i)=>el.classList.toggle('hit',!!(i<4?flags[i]:i===5?number:verified)));
  tags.forEach((el,i)=>el.classList.toggle('hit',!![all,verified,number][i]));
@@ -39,9 +55,9 @@ function inspectFrame(id){
  lastFrame=video.currentTime;let flags=[],valid=false;
  try{
   frame();flags=corners(true);
-  if(!flags.every(Boolean))throw Error('Encaixe os quatro quadrados dos cantos nas guias amarelas.');
+  if(!flags.every(Boolean))throw Error('Mostre os quatro cantos com um pouco de margem. A guia se ajusta sozinha.');
   align(true);valid=true;
-  if(!omr)throw Error('Preencha as bolhas ou use a captura manual para digitar a matrícula.');
+  if(!omr)throw Error('QR lido. Mantenha a folha plana e sem sombras ou use a captura manual para digitar a matrícula.');
   const ready=stable();statusGuide(flags,true,true);
   $('hint').textContent='Mantenha o celular parado…';
   if(ready){
