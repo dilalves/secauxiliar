@@ -1,0 +1,87 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Redações recebidas | SEC-AUXILIAR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5fa;color:#182f4a;font:14px/1.45 "Segoe UI",Arial,sans-serif}main{padding:18px;max-width:1750px;margin:auto}header,nav,footer,form,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer,.bar{justify-content:space-between}h1{font-size:23px;margin:0;color:#123e70}small,.muted{color:#566e86;font-size:12px;display:block}button,select,input{font:inherit;color:#163d69;background:white;border:1px solid #c9d7e6;border-radius:6px;min-height:36px;padding:7px 12px;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:#2673bd;background:#eff6ff}button:disabled{opacity:.5;cursor:default}.primary,.primary:hover{background:#125395;color:white}nav{margin:16px 0}nav button{flex:1;min-width:120px;text-align:left;position:relative;padding:12px 15px;border-color:#d7e1ee;color:#476078}nav button:before{content:"";display:inline-block;background:var(--tone);border-radius:50%;height:9px;width:9px;margin-right:7px}nav button.active{box-shadow:inset 0 -3px var(--tone);border-color:var(--tone)}nav b{display:block;font-size:25px;color:#143961}section{background:white;border:1px solid #d9e3ed;border-radius:10px;overflow:hidden}form,footer{padding:14px}form{align-items:flex-end}label{font-size:12px;font-weight:600;display:grid;gap:4px}label:first-child{flex:1;min-width:200px}input,select{font-size:14px;font-weight:400}#grid{overflow:auto;max-height:calc(100vh - 325px);min-height:140px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:10px 12px;border-bottom:1px solid #e3eaf2;text-align:left;white-space:nowrap}th{position:sticky;top:0;background:#e9f1fb;color:#214977;z-index:1}tr:hover{background:#f7fbff}td:nth-child(3),td:nth-child(4){white-space:normal;min-width:155px;max-width:280px;overflow-wrap:anywhere}.pill{padding:4px 9px;border-radius:14px;font-size:12px;font-weight:600;background:#edf3fa;color:#235389}.INTEGRADO{color:#126348;background:#e0f5eb}.AGUARDANDO{color:#855109;background:#fff3cd}.ERRO{color:#a22b38;background:#ffeaed}td button{min-height:30px;padding:4px 10px}footer{border-top:1px solid #e3eaf2}#msg{padding:24px;text-align:center}dialog{width:min(1080px,96vw);padding:0;border:0;border-radius:10px;color:inherit;max-height:95dvh}dialog::backdrop{background:#0a203ab5}.bar,#details{padding:12px 16px}#details{white-space:pre-line;max-height:21vh;overflow:auto}#sheet{overflow:auto;background:#dbe5ef;height:60vh;text-align:center;padding:10px}#sheet img{width:100%;max-width:760px}#sheet.zoom img{width:auto;max-width:none}#details:empty{display:none}[hidden]{display:none!important}@media(max-width:720px){main{padding:10px}nav{gap:6px}nav button{min-width:102px;padding:8px;font-size:12px}#grid{max-height:60vh}label:first-child{flex-basis:100%}}
+</style></head><body><main>
+<header><div><h1>Redações recebidas</h1><span class="muted" id="scope"></span></div><button id="refresh">↻ Atualizar</button></header>
+<nav id="cards" aria-label="Filtrar por situação"></nav>
+<section><form id="filters">
+<label>Buscar<input id="search" type="search" placeholder="Matrícula, nome, código ou tema" maxlength="100"></label>
+<label id="unitWrap" hidden>Unidade<select id="unit"></select></label>
+<label>Envio de<input id="from" type="date"></label><label>Até<input id="to" type="date"></label>
+<button class="primary">Consultar</button><button type="button" id="clear">Limpar</button></form>
+<div id="msg" role="status"></div>
+<div id="grid" hidden><table><thead><tr><th>Recebido em</th><th>Unidade</th><th>Aluno / matrícula</th><th>Proposta</th><th>Integração</th><th>Integrado em</th><th>Folha</th></tr></thead><tbody id="rows"></tbody></table></div>
+<footer><span id="amount" class="muted"></span><div><button id="prev">Anterior</button> <span id="page"></span> <button id="next">Próxima</button></div></footer></section>
+<p class="muted">A unidade vem da matrícula ativa. “Integrada” indica entrega ao sistema de correção. A nota não é consultada nesta tela.</p>
+</main><dialog id="viewer"><div class="bar"><b id="caption"></b><div><button id="zoom">Ampliar</button> <button id="close">Fechar</button></div></div><div id="details"></div><div id="sheet"><span id="loading"></span><img id="photo" hidden alt="Folha de redação alinhada"></div></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const general=new URLSearchParams(location.search).get('visao')==='geral';
+const labels={'':'Recebidas',AGUARDANDO:'Aguardando',PROCESSANDO:'Processando',INTEGRADO:'Integradas',ERRO:'Com erro'};
+const colors=['#164b89','#ce8818','#2978bf','#128057','#c64452'];
+const date=s=>s?s.slice(0,10).split('-').reverse().join('/')+' '+s.slice(11,16):'—';
+const text=(parent,tag,value)=>{let el=document.createElement(tag);el.textContent=value;parent.append(el);return el};
+let page=1,statusFilter='',request=0,url='',imgRequest=0,applied={};
+async function api(values){
+ const query=new URLSearchParams({visao:general?'geral':'unidade',...values});
+ const res=await fetch('https://apisec.secauxiliar.com.br/sec/redacoes_recebidas.php?'+query,{credentials:'include',cache:'no-store'});
+ if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(d.erro||d.msg||d.error||'Sessão indisponível. Entre novamente no SEC.')}
+ if(values.acao==='imagem'){if(!res.headers.get('content-type')?.startsWith('image/jpeg'))throw Error('Imagem indisponível.');return res.blob()}
+ const data=await res.json();if(!data.linhas)throw Error('Sessão inválida. Entre novamente no SEC.');return data
+}
+function apply(){applied={busca:$('search').value.trim(),de:$('from').value,ate:$('to').value,unidade:general?$('unit').value:''};load(1)}
+async function load(number){
+ const seq=++request;
+ $('grid').hidden=true;$('rows').replaceChildren();$('msg').hidden=false;$('msg').textContent='Consultando envios…';
+ $('prev').disabled=$('next').disabled=true;$('page').textContent=$('amount').textContent='';$('cards').replaceChildren();
+ try{
+  const d=await api({...applied,status:statusFilter,pagina:String(number)});
+  if(seq!==request)return;
+  page=d.pagina;$('scope').textContent=d.geral?'Administração · Visão geral':'Unidade '+d.unidade+' · Matrículas identificadas';
+  $('unitWrap').hidden=!d.geral;
+  if(d.geral){
+   $('unit').replaceChildren(new Option('Todas as unidades',''),new Option('Sem vínculo confirmado','sem'),...d.unidades.map(v=>new Option(v,v)));
+   $('unit').value=d.unidade
+  }
+  Object.entries(labels).forEach(([k,label],i)=>{
+   const b=text($('cards'),'button',label);b.style.setProperty('--tone',colors[i]);
+   b.classList.toggle('active',k===statusFilter);b.setAttribute('aria-pressed',String(k===statusFilter));
+   text(b,'b',k?d.totais[k]:Object.values(d.totais).reduce((a,v)=>a+Number(v),0));
+   b.onclick=()=>{statusFilter=k;apply()}
+  });
+  for(const r of d.linhas){
+   const row=text($('rows'),'tr','');
+   const td=v=>text(row,'td',v);
+   const received=td(date(r.data_envio));text(received,'small','Protocolo '+r.id);
+   td(r.unidade||'Sem vínculo');
+   const who=td(r.nome||'Sem identificação');text(who,'small',r.matricula);
+   const prop=td([r.qrcode,r.prova].filter(Boolean).join(' · '));text(prop,'small',r.caderno||r.tema1||'');
+   const pill=text(td(''),'span',r.situacao==='INTEGRADO'?'Integrada':r.situacao==='ERRO'?'Com erro':labels[r.situacao]);pill.className='pill '+r.situacao;
+   td(date(r.data_integracao));text(td(''),'button','Ver folha').onclick=()=>openSheet(r)
+  }
+  $('msg').hidden=!!d.linhas.length;$('msg').textContent='Nenhuma redação encontrada.';$('grid').hidden=!d.linhas.length;$('grid').scrollTop=0;
+  $('amount').textContent=d.quantidade+' resultado(s) · Atualizado às '+new Date().toLocaleTimeString('pt-BR');
+  $('page').textContent=page+' / '+d.paginas;$('prev').disabled=page<=1;$('next').disabled=page>=d.paginas
+ }catch(e){if(seq===request)$('msg').textContent=e.message}
+}
+function resetImage(){
+ ++imgRequest;if(url)URL.revokeObjectURL(url);url='';$('photo').hidden=true;$('photo').removeAttribute('src');$('sheet').classList.remove('zoom');$('zoom').textContent='Ampliar'
+}
+async function openSheet(r){
+ resetImage();const ticket=imgRequest;
+ $('caption').textContent='Protocolo '+r.id+' · '+r.matricula+' · '+r.qrcode;
+ $('details').textContent=[r.caderno,...[r.tema1,r.tema2,r.tema3].filter(v=>v&&v!=='0'),r.data_alteracao?'Substituição em '+date(r.data_alteracao):'',r.nome_imagem,r.erro_integracao].filter(Boolean).join('\n');
+ $('loading').textContent='Carregando folha…';$('viewer').showModal();
+ try{
+  const file=await api({acao:'imagem',id:r.id});if(ticket!==imgRequest)return;
+  url=URL.createObjectURL(file);$('photo').src=url;await $('photo').decode();if(ticket!==imgRequest)return;
+  $('photo').hidden=false;$('loading').textContent='';$('sheet').scrollTo(0,0)
+ }catch(e){if(ticket===imgRequest)$('loading').textContent=e.message}
+}
+$('viewer').onclose=resetImage;$('close').onclick=()=>$('viewer').close();
+$('zoom').onclick=()=>$('zoom').textContent=$('sheet').classList.toggle('zoom')?'Ajustar':'Ampliar';
+$('filters').onsubmit=e=>{e.preventDefault();apply()};
+$('clear').onclick=()=>{$('filters').reset();$('unit').value='';statusFilter='';apply()};
+$('refresh').onclick=apply;$('prev').onclick=()=>load(page-1);$('next').onclick=()=>load(page+1);apply();
+</script></body></html>
