@@ -226,6 +226,19 @@ async function picture(){
  }catch(e){if(n===seq)say('Imagem indisponível. '+e.message,true)}
 }
 function editable(){return cur&&['PENDENTE','PRONTA'].includes(cur.estado)}
+function selecionarDigito(campo, pos){
+ const i=Math.max(0,Math.min(campo.value.length-1,pos));
+ campo.setSelectionRange(i,i+1)
+}
+const matriculaCampo=$('mat');
+matriculaCampo.title='Use ← e → para selecionar um dígito e digite para substituir.';
+matriculaCampo.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+ const campo=e.currentTarget;
+ if(campo.value.length!==7)return;
+ e.preventDefault();
+ selecionarDigito(campo,e.key==='ArrowLeft'?campo.selectionStart-1:campo.selectionEnd)
+});
 function display(i){
  epoch++;cur=items[i];$('sheet').selectedIndex=cur?i:-1;$('prev').disabled=i<=0;$('next').disabled=i>=items.length-1;
  $('work').hidden=!cur;if(!cur){picture();say(all.length&&all.every(f=>f.estado==='IGNORADA')?'Lote conferido. Todas as folhas foram ignoradas.':'Nenhuma folha neste filtro.');return}
@@ -239,7 +252,17 @@ function display(i){
  $('mat').value=cur.matricula||'';$('code').value=cur.codigo||'';$('college').checked=false;
  $('original').checked=!+cur.alinhou;$('original').disabled=!+cur.alinhou;
  for(const k of ['mat','code','college','retry','cancel','validate'])$(k).disabled=!editable();
- $('info').textContent='';picture();if(editable())check()
+ $('info').textContent='';picture();if(editable()){
+  check();
+  const folha=cur;
+  if(matriculaCampo.value.includes('?'))setTimeout(()=>{
+   const pos=matriculaCampo.value.indexOf('?');
+   if(cur===folha&&pos>=0&&!$('review').hidden&&!matriculaCampo.disabled){
+    matriculaCampo.focus({preventScroll:true});
+    selecionarDigito(matriculaCampo,pos)
+   }
+  },0)
+ }
 }
 function fields(){return {id:cur.id,versao:cur.versao,matricula:$('mat').value.trim(),codigo:$('code').value.trim(),colegio:+$('college').checked}}
 async function check(){
