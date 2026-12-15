@@ -59,11 +59,12 @@ body:has(#review:not([hidden])) main{padding:0;max-width:none;height:100dvh;disp
 <div id="work"><nav aria-label="Fila de imagens"><b>Fila de imagens</b><label id="sizeLabel" class="muted">Largura da lista<input type="range" id="size" min="172" max="390" value="190"></label><div id="filters"></div><select id="sheet" hidden aria-label="Folha"></select><div id="queue"></div><div class="bar"><button id="prev">Anterior</button><button id="next">Próxima</button></div></nav>
 <section><div class="bar"><b id="caption"></b><label><input id="original" type="checkbox"> Original</label><button id="fit">Folha inteira</button><button id="wide">Ajustar largura</button><label>Zoom <input id="zoom" type="range" min="1" max="200" value="40"></label><span id="pct"></span><button id="rotate">Girar 90°</button></div><div class="bar"><label><input type="checkbox" checked id="masks"> Máscaras</label><select id="group" aria-label="Grupo de leitura"><option value="">Todos os grupos</option><option value="MATRICULA">Matrícula</option><option value="QR_CODE">QR Code</option><option value="COD_REDACAO">Código impresso</option><option value="marks">Marcadores</option></select><button id="again" disabled>Reler região</button><button id="undo" disabled>Desfazer ajuste</button><span id="resultMask" role="status"></span></div><div id="hint">Arraste uma região ou ajuste pelo canto inferior direito. Vermelho indica dúvida de leitura. Ajustes locais na folha alinhada, sem rotação.</div><div id="viewer"><div id="paper"><img draggable="false" id="img" alt="Folha de redação"><div id="layer"></div></div></div></section>
 <aside><h2 id="state"></h2><p id="reason" class="bad"></p><div id="read" class="muted"></div>
+<div style="background:#edf5ff;color:#103f75;padding:8px;line-height:1.6;border-radius:5px"><b>← →</b> Selecionar dígito<br><b>0–9</b> Substituir dígito<br><b>F2</b> Próxima dúvida ou confirmar</div>
 <label>Matrícula<input id="mat" maxlength="7" inputmode="numeric" autocomplete="off"></label>
 <label>Código da redação<input id="code" maxlength="5" inputmode="numeric" autocomplete="off"></label>
 <label><input id="college" type="checkbox"> Colégio sem cadastro</label>
 <div id="info"></div><button id="validate">Consultar dados</button>
-<button id="release" class="primary">Confirmar e liberar para integração</button>
+<button id="release" class="primary" aria-keyshortcuts="F2">F2 · Confirmar e liberar para integração</button>
 <div class="bar"><button id="retry">Reler OMR</button><button id="cancel">Ignorar folha</button></div>
 <p class="muted">A liberação envia a folha inteira para a fila do agendador. A rotação acima afeta apenas a visualização.</p>
 </aside></div></div></main>
@@ -208,7 +209,7 @@ function filterItems(){
   name.className='filename';name.textContent=f.arquivo_original||'Imagem '+f.id;
   mark.className=state;mark.textContent=({PRONTA:'✓',PENDENTE:'!',LIBERADA:'✓✓',IGNORADA:'–',LENDO:'…'})[state]||'○';
   b.title=name.textContent+' · '+state;b.setAttribute('aria-label',f.sequencia+' '+b.title);
-  b.append(f.sequencia+' ',name,mark);b.onclick=()=>{if(i!==$('sheet').selectedIndex)display(i)};return b;
+  b.append(f.sequencia+' ',name,mark);b.onclick=()=>{if(i!==$('sheet').selectedIndex)display(i);else if(editable()&&!nextIssue())focusDigit(matriculaCampo,0)};return b;
  }));
  const i=items.findIndex(f=>['PENDENTE','PRONTA'].includes(f.estado));
  display(Math.max(i,0))
@@ -232,12 +233,38 @@ function selecionarDigito(campo, pos){
 }
 const matriculaCampo=$('mat');
 matriculaCampo.title='Use ← e → para selecionar um dígito e digite para substituir.';
-matriculaCampo.addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||!['ArrowLeft','ArrowRight'].includes(e.key))return;
- const campo=e.currentTarget;
- if(campo.value.length!==7)return;
+const digitFields=[matriculaCampo,$('code')];
+function focusDigit(el,pos){
+ el.focus({preventScroll:true});
+ selecionarDigito(el,pos)
+}
+function nextIssue(){
+ for(const el of digitFields){
+  const i=el.value.search(/[^0-9]/);
+  if(i>=0){focusDigit(el,i);return true}
+  if(el.value.length<el.maxLength){
+   el.focus();el.setSelectionRange(el.value.length,el.value.length);return true
+  }
+ }
+ return false
+}
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||busy||drag||$('review').hidden||$('work').hidden||!editable())return;
+ if(e.key==='F2'){
+  e.preventDefault();
+  if(e.repeat||nextIssue())return;
+  if($('release').disabled){say('Para liberar, aguarde a folha alinhada e desmarque Original.',true);return}
+  $('release').click();return
+ }
+ if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+ const active=digitFields.includes(e.target);
+ if(!active&&e.target.closest('input,select,textarea,[contenteditable]'))return;
+ const el=active?e.target:matriculaCampo;
+ if(!el.value.length||el.disabled)return;
  e.preventDefault();
- selecionarDigito(campo,e.key==='ArrowLeft'?campo.selectionStart-1:campo.selectionEnd)
+ const pos=active?(e.key==='ArrowLeft'?el.selectionStart-1:el.selectionEnd):
+  (el.value.includes('?')?el.value.indexOf('?'):e.key==='ArrowLeft'?el.value.length-1:0);
+ focusDigit(el,pos)
 });
 function display(i){
  epoch++;cur=items[i];$('sheet').selectedIndex=cur?i:-1;$('prev').disabled=i<=0;$('next').disabled=i>=items.length-1;
@@ -255,11 +282,10 @@ function display(i){
  $('info').textContent='';picture();if(editable()){
   check();
   const folha=cur;
-  if(matriculaCampo.value.includes('?'))setTimeout(()=>{
-   const pos=matriculaCampo.value.indexOf('?');
-   if(cur===folha&&pos>=0&&!$('review').hidden&&!matriculaCampo.disabled){
-    matriculaCampo.focus({preventScroll:true});
-    selecionarDigito(matriculaCampo,pos)
+  setTimeout(()=>{
+
+   if(cur===folha&&!$('review').hidden&&!matriculaCampo.disabled){
+    if(!nextIssue())focusDigit(matriculaCampo,0)
    }
   },0)
  }
