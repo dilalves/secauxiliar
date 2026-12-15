@@ -5,536 +5,202 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <link rel="icon" type="image/x-icon" href="https://www.curso-objetivo.br/assets/img/favicon.ico" />
   <title>Aprove • Aprovações das Unidades</title>
-
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" rel="stylesheet">
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
-
-  <style>
-    :root{
-      --primary:#0b3b78;
-      --bg:#f7f8fb;
-      --line:#e5e7eb;
-    }
-    html,body{
-      margin:0;
-      padding:0;
-      font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-      background:var(--bg);
-    }
-    header.topbar{
-      position:fixed;
-      top:0; left:0; right:0;
-      height:64px;
-      background:var(--primary);
-      color:#fff;
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      padding:0 24px;
-      box-shadow:0 2px 8px rgba(15,23,42,.35);
-      z-index:10;
-    }
-    header.topbar h5{
-      margin:0;
-      font-size:18px;
-      font-weight:600;
-      display:flex;
-      align-items:center;
-      gap:10px;
-    }
-    main{
-      max-width:1180px;
-      margin:88px auto 40px;
-      padding:0 16px;
-    }
-    .page-title{
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      gap:16px;
-      margin-bottom:8px;
-    }
-    .page-title h4{
-      margin:0;
-      font-size:24px;
-      font-weight:700;
-      color:#111827;
-    }
-    .subtitle{
-      margin:0 0 16px;
-      color:#6b7280;
-      font-size:14px;
-    }
-    .pill-year{
-      display:inline-flex;
-      align-items:center;
-      gap:6px;
-      padding:4px 10px;
-      border-radius:999px;
-      background:#e0edff;
-      color:#1d4ed8;
-      font-size:13px;
-      font-weight:500;
-    }
-    .filters-row{
-      display:flex;
-      flex-wrap:wrap;
-      gap:12px;
-      align-items:flex-end;
-      margin-bottom:12px;
-    }
-    .filters-row .input-field{
-      margin-top:0;
-    }
-    .msg{
-      font-size:13px;
-      color:#6b7280;
-      margin-top:4px;
-    }
-    table.striped > tbody > tr:nth-child(odd){
-      background:#f9fafb;
-    }
-    table th{
-      font-size:12px;
-      color:#6b7280;
-      white-space:nowrap;
-    }
-    table td{
-      font-size:13px;
-      padding:6px 10px;
-      border-bottom:1px solid #eef2f7;
-    }
-    .chip-status{
-      border-radius:999px;
-      padding:2px 10px;
-      font-size:11px;
-      font-weight:500;
-      display:inline-block;
-    }
-    .st-pendente{
-      background:#fef3c7;
-      color:#92400e;
-    }
-    .st-conferido{
-      background:#dcfce7;
-      color:#166534;
-    }
-    .st-recusado{
-      background:#fee2e2;
-      color:#991b1b;
-    }
-    @media (max-width:768px){
-      .page-title{
-        flex-direction:column;
-        align-items:flex-start;
-      }
-    }
-  </style>
-</head>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#17324e;font:14px Arial,sans-serif;height:100dvh;display:flex;flex-direction:column}
+header,form,footer,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#0b3b78;color:white;padding:11px 1%;font-size:17px}
+header img{height:26px}header span{margin-left:auto;font-size:14px}
+main{width:98%;margin:0 auto;display:flex;flex-direction:column;flex:1;min-height:0}
+form,footer{padding:11px 0}input,button,select{font:inherit;border:1px solid #c7d3e1;border-radius:5px;padding:8px;background:white;color:inherit}
+button{cursor:pointer;font-weight:bold;color:#105db0}button:hover{background:#edf6ff}.primary{background:#146ac3;color:white;border-color:transparent}.primary:hover{background:#095598}
+:disabled{opacity:.55;cursor:default}input[type=checkbox]{width:16px;height:16px;vertical-align:middle;accent-color:#1265bc}
+#unit{width:100px}#find{width:200px}
+.grid{display:grid;grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:14px;min-height:0;flex:1}
+section,aside{background:white;border:1px solid #dbe3ed;border-radius:9px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.bar{padding:13px 14px;justify-content:space-between}.scroll{overflow:auto;flex:1}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+td,th{padding:10px 7px;border-bottom:1px solid #e4eaf1;text-align:left;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:#edf2f8;color:#476078;z-index:1;font-size:12px}
+tbody tr{cursor:pointer}tbody tr:hover{background:#f3f8ff}
+small{display:block;color:#597087;margin-top:4px;font-size:12px}
+td input:not([type=checkbox]){width:61px;padding:7px 4px;text-align:center;font-weight:bold}
+td button{padding:6px}.auto{background:#e6f8ee}.active{background:#e0efff;box-shadow:inset 4px 0 #1670ca}.auto small.tag{color:#126640;font-weight:bold}
+h2{margin:0;font-size:21px}aside>div:first-child{padding:16px}#search{width:100%;margin-top:13px}#target{margin-top:9px;color:#44617c}
+aside td,aside th{padding:12px 16px;font-size:14px}aside td:first-child{color:#145fab;font-weight:bold;width:100px}
+#note{flex:1;min-width:160px;font-size:13px}#limit{color:#984800}#summary{font-size:13px}
+@media(max-width:1150px){td,th{padding:8px 4px}table{font-size:12px}}
+@media(max-width:850px){.grid{grid-template-columns:100%;grid-template-rows:55% 45%;gap:0}body{min-height:900px}section table{min-width:690px}aside>div:first-child{padding:8px}}
+</style></head>
 <body>
-
-<header class="topbar">
-  <h5>
-    <img src="/aprove/logo-mini.png" alt="Logo" style="height:28px">
-    Aprove — Aprovações enviadas pelas unidades
-  </h5>
-  <button class="btn-flat waves-effect white-text" onclick="logout()">Sair</button>
-</header>
-
+<header><img src="/aprove/logo-mini.png" alt=""><b>Aprove • Aprovações das unidades</b><span>Listagem 2027</span><button id="exit">Sair</button></header>
 <main>
-  <div class="page-title">
-    <div>
-      <h4>Aprovações das unidades</h4>
-      <p class="subtitle">
-        Visualize as aprovações cadastradas pelas unidades na tabela de estágio
-        (<code>aprovacoes_unidade</code>).
-      </p>
-    </div>
-    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-      <span class="pill-year">
-        Listagem 2027
-      </span>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-content">
-      <div class="filters-row">
-        <div class="input-field">
-          <select id="filtroStatus">
-            <option value="P" selected>Pendentes</option>
-            <option value="A">Conferidas</option>
-            <option value="R">Recusadas</option>
-            <option value="ALL">Todas</option>
-          </select>
-          <label>Status</label>
-        </div>
-
-        <div class="input-field">
-          <input id="filtroUnidade" type="number" min="0">
-          <label for="filtroUnidade">Código da unidade</label>
-        </div>
-
-        <button class="btn waves-effect blue darken-2" onclick="carregarAprovacoesUnidade()">
-          Atualizar
-        </button>
-      </div>
-
-      <div id="infoResumo" class="msg">Carregando...</div>
-
-      <div class="responsive-table" style="margin-top:8px;">
-        <table class="striped highlight">
-          <thead>
-            <tr>
-              <th>Unidade</th>
-              <th>Aluno</th>
-              <th>Série</th>
-              <th>Cadastro</th>
-              <th>Curso (texto)</th>
-              <th>Instituição (texto)</th>
-              <th>Cls</th>
-              <th>Cód. Lista</th>
-              <th>Cód. Curso</th>              
-              <th>Ações</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-aprov"></tbody>
-        </table>
-      </div>
-
-      <!-- NOVO: painel com cursos do vestibular digitado -->
-      <div id="painelCursos" class="card-panel" style="margin-top:16px; display:none;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-          <span style="font-weight:600;">
-            Cursos do vestibular <span id="vestAtualSpan"></span>
-          </span>
-          <span class="msg">
-            Clique em um curso para preencher o código na linha focada.
-          </span>
-        </div>
-        <div class="responsive-table" style="max-height:260px;overflow:auto;">
-          <table class="striped">
-            <thead>
-              <tr>
-                <th>Cód. curso</th>
-                <th>Curso</th>
-                <th>Instituição</th>
-                <th>Período</th>
-              </tr>
-            </thead>
-            <tbody id="tbody-cursos-vest"></tbody>
-          </table>
-        </div>
-      </div>
-
-
-    </div>
-  </div>
-</main>
-
-<script>
-const API       = 'https://apisec.secauxiliar.com.br/aprove/';
-const LOGIN_URL = '/aprovados/index.html';
-
-let linhaFocadaId = null;           // id da linha que estou editando (aprovações_unidade.id)
-const vestCursosCache = {};         // cache dos cursos por VEST
-
-function logout(){
-  fetch(API + 'auth_logout.php', { credentials:'include' })
-    .finally(() => location.replace(LOGIN_URL));
+<form id="filters"><select id="state" aria-label="Status"><option value="P">Pendentes</option><option value="A">Conferidas</option><option value="R">Recusadas</option><option value="ALL">Todas</option></select>
+<input id="unit" placeholder="Unidade" type="number" min="0"><button class="primary">Atualizar</button>
+<input id="find" type="search" placeholder="Aluno, instituição ou curso">
+<label><input type="checkbox" id="group"> Agrupar por instituição e curso</label>
+<label><input type="checkbox" id="repeat"> Repetir códigos iguais</label></form>
+<div class="grid"><section>
+<div class="bar"><b id="summary">Carregando…</b><span id="limit"></span></div>
+<div class="scroll"><table><thead><tr><th>Sel.</th><th>Unid.</th><th>Aluno<small>Série · Cadastro</small></th><th>Curso informado</th><th>Instituição</th><th>Cls</th><th>Lista</th><th>Curso</th><th>Ação</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<aside><div><h2 id="title">Cursos do vestibular</h2><div id="target"></div><input id="search" type="search" placeholder="Pesquisar código ou nome do curso"></div>
+<div class="scroll"><table><thead><tr><th>Código</th><th>Nome do curso</th></tr></thead><tbody id="catalog"></tbody></table></div>
+<div class="bar"><span id="hint"></span><button id="apply">Preencher semelhantes</button></div></aside></div>
+<footer><span id="note" role="status"></span><button id="undo">Desfazer preenchimento</button><button id="next">Próxima pendência</button><button class="primary" id="batch">Importar selecionadas</button></footer>
+</main><script>
+const API='https://apisec.secauxiliar.com.br/aprove/', $=id=>document.getElementById(id)
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\./g,'').trim().replace(/\s+/g,' ')
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const say=s=>$('note').textContent=s, valid=s=>/^[1-9]\d*$/.test(s)
+let rows=[],active=null,historyEdits=[],cache=new Map(),filter='P',unit='',busy=false,limited=false
+const pending=r=>r.status==='P', ready=r=>valid(r.v)&&valid(r.c), dirty=()=>rows.some(r=>pending(r)&&(r.v!==r.v0||r.c!==r.c0))
+function lock(b){busy=b;document.querySelector('main').inert=b;$('exit').disabled=b}
+window.onbeforeunload=e=>{if(busy||dirty()){e.preventDefault();e.returnValue=''}}
+$('exit').onclick=()=>{if(!dirty()||confirm('Sair e descartar códigos não importados?')){window.onbeforeunload=null;fetch(API+'auth_logout.php',{credentials:'include'}).finally(()=>location.replace('/aprovados/index.html'))}}
+async function api(path,body){
+ const res=await fetch(API+path,{credentials:'include',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
+ const data=await res.json()
+ if(!res.ok||!data.ok)throw Error(({curso_nao_encontrado:'Curso inválido para esta lista',ja_importado:'Registro já processado. Atualize a consulta.'})[data.error]||data.error||'Falha na consulta')
+ return data
 }
-
-// converte 'P', 'A', 'R' em texto + classe para o chip
-function renderStatusChip(st){
-  if (!st) return '';
-  let txt = '';
-  let cls = '';
-  switch (st) {
-    case 'P':
-      txt = 'Pendente';
-      cls = 'chip-status st-pendente';
-      break;
-    case 'A':
-      txt = 'Conferido';
-      cls = 'chip-status st-conferido';
-      break;
-    case 'R':
-      txt = 'Recusado';
-      cls = 'chip-status st-recusado';
-      break;
-    default:
-      txt = st;
-      cls = 'chip-status';
-  }
-  return `<span class="${cls}">${txt}</span>`;
+function courses(v){
+ if(!cache.has(v))cache.set(v,api('vestibular_cursos_list.php?vestibular_id='+encodeURIComponent(v)).then(d=>d.rows).catch(e=>{cache.delete(v);throw e}))
+ return cache.get(v)
 }
-
-function formatarData(dt){
-  if (!dt) return '';
-  return dt.replace('T', ' ');
+function visible(){
+ const q=norm($('find').value)
+ const a=rows.filter(r=>(filter==='ALL'||filter===r.status)&&norm([r.aluno,r.instituicao_txt,r.curso_txt,r.codunidade].join(' ')).includes(q))
+ if($('group').checked)a.sort((a,b)=>a.key.localeCompare(b.key,'pt-BR'))
+ return a
 }
-
-/* ========= Cursos do vestibular (usa vestibular_cursos_list.php) ========= */
-
-async function getCursosVest(vest) {
-  vest = String(vest).trim();
-  if (!vest) throw new Error('VEST não informado.');
-
-  if (vestCursosCache[vest]) return vestCursosCache[vest];
-
-  const res  = await fetch(
-    API + 'vestibular_cursos_list.php?vestibular_id=' + encodeURIComponent(vest),
-    { credentials:'include' }
-  );
-  const data = await res.json();
-
-  if (!data.ok) {
-    throw new Error(data.error || 'Erro ao buscar cursos do vestibular.');
-  }
-
-  vestCursosCache[vest] = data.rows || [];
-  return vestCursosCache[vest];
+function count(){
+ const a=visible(),p=a.filter(pending),n=p.filter(ready).length,k=p.filter(r=>r.sel).length
+ $('summary').textContent=a.length+' registros · '+(p.length-n)+' sem códigos completos · '+n+' preenchidas · '+(a.length-p.length)+' processadas'
+ $('batch').textContent='Importar selecionadas ('+k+')';$('batch').disabled=!k
+ $('undo').disabled=!historyEdits.length
 }
-
-async function mostrarCursosVest(vest) {
-  const painel   = document.getElementById('painelCursos');
-  const tbody    = document.getElementById('tbody-cursos-vest');
-  const spanVest = document.getElementById('vestAtualSpan');
-
-  tbody.innerHTML = '';
-  spanVest.textContent = vest;
-
-  try {
-    const cursos = await getCursosVest(vest);
-
-    if (!cursos.length) {
-      tbody.innerHTML = '<tr><td colspan="4">Nenhum curso cadastrado para este vestibular.</td></tr>';
-    } else {
-      cursos.forEach(c => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${c.curso_id}</td>
-          <td>${c.curso}</td>
-          <td>${c.sigla_inst || ''}</td>
-          <td>${c.periodo || ''}</td>
-        `;
-        tr.style.cursor = 'pointer';
-
-        // ao clicar no curso, joga o código na linha focada
-        tr.onclick = () => {
-          if (!linhaFocadaId) return;
-          const inputCod = document.querySelector(
-            'input[data-codcurso-id="' + linhaFocadaId + '"]'
-          );
-          if (inputCod) {
-            inputCod.value = c.curso_id;
-            inputCod.focus();
-          }
-        };
-
-        tbody.appendChild(tr);
-      });
-    }
-
-    painel.style.display = 'block';
-  } catch (e) {
-    console.error('erro ao carregar cursos do vestibular:', e);
-    tbody.innerHTML = '<tr><td colspan="4">Erro ao carregar cursos.</td></tr>';
-    painel.style.display = 'block';
-    M.toast({ html:'Erro ao carregar cursos do vestibular.', classes:'red darken-2' });
-  }
+function sync(r){
+ const t=r.tr
+ t.className=(r===active?'active ':'')+(r.auto?'auto':'')
+ if(!pending(r))return
+ for(const k of ['v','c'])t.querySelector('.'+k).value=r[k]
+ const box=t.querySelector('input[type=checkbox]')
+ box.checked=r.sel;box.disabled=!ready(r);t.querySelector('button').disabled=!ready(r)
+ t.querySelector('.tag').textContent=r.auto?'Automático':''
 }
-
-/* ==================== Lista de aprovações_unidade ==================== */
-
-async function carregarAprovacoesUnidade(){
-  const statusSel  = document.getElementById('filtroStatus');
-  const undInput   = document.getElementById('filtroUnidade');
-  const tbody      = document.getElementById('tbody-aprov');
-  const msg        = document.getElementById('infoResumo');
-  const status     = statusSel.value || 'P';
-  const codunidade = undInput.value ? parseInt(undInput.value, 10) : 0;
-
-  tbody.innerHTML = '';
-  msg.textContent = 'Carregando...';
-
-  const params = new URLSearchParams({
-    status: status,
-  });
-  if (codunidade > 0) {
-    params.append('codunidade', String(codunidade));
-  }
-
-  try {
-    const res  = await fetch(API + 'aprovacoes_unidade_admin_list.php?' + params.toString(), {
-      credentials: 'include'
-    });
-    const data = await res.json();
-
-    if (!data.ok) {
-      msg.textContent = data.error || 'Erro ao carregar aprovações.';
-      return;
-    }
-
-    const rows = data.rows || [];
-    msg.textContent = rows.length
-      ? `${rows.length} aprovações encontradas.`
-      : 'Nenhuma aprovação encontrada para os filtros selecionados.';
-
-    rows.forEach(r => {
-      const tr = document.createElement('tr');
-      tr.setAttribute('data-id', r.id);
-
-      const unidade     = `${r.codunidade} — ${r.unidade ?? ''}`;
-      const aluno       = r.aluno ?? '';
-      const serie       = r.serie ?? '';
-      const cursoTxt    = r.curso_txt ?? '';
-      const instTxt     = r.instituicao_txt ?? '';
-      const cls         = r.cls ?? '';
-      const lista       = r.lista ?? '';
-      const statusRow   = r.status ?? '';
-      const dataReg     = r.dt_registro ?? '';
-      const vestUnd     = r.vest_und ?? '';
-      const codcursoUnd = r.codcurso_und ?? '';
-
-      tr.innerHTML = `
-        <td>${unidade}</td>
-        <td>${aluno}</td>
-        <td>${serie}</td>
-        <td>${r.cadastro ?? ''}</td>
-        <td class="col-curso-txt">${cursoTxt}</td>
-        <td class="col-inst-txt">${instTxt}</td>
-        <td>${cls}</td>
-
-        <td>
-          <input type="number" 
-                 class="input-vest" 
-                 data-vest-id="${r.id}" 
-                 value="${vestUnd}" 
-                 style="max-width:80px;">
-        </td>
-
-        <td>
-          <input type="number" 
-                 class="input-codcurso" 
-                 data-codcurso-id="${r.id}" 
-                 value="${codcursoUnd}" 
-                 style="max-width:80px;">
-        </td>
-        
-        <td>
-          <button class="btn-small blue" onclick="importarAprovacao(${r.id})">
-            Importar
-          </button>
-        </td>
-      `;
-      tbody.appendChild(tr);
-    });
-
-    // listeners para saber qual linha está focada e carregar cursos do VEST
-    document.querySelectorAll('.input-vest').forEach(inp => {
-      inp.addEventListener('focus', () => {
-        linhaFocadaId = inp.dataset.vestId;
-      });
-      inp.addEventListener('change', () => {
-        const vest = inp.value.trim();
-        if (vest) {
-          mostrarCursosVest(vest);
-        }
-      });
-    });
-
-    document.querySelectorAll('.input-codcurso').forEach(inp => {
-      inp.addEventListener('focus', () => {
-        linhaFocadaId = inp.dataset.codcursoId;
-      });
-    });
-
-  } catch (e) {
-    console.error('Erro ao carregar aprovações_unidade:', e);
-    msg.textContent = 'Erro de conexão ao carregar aprovações.';
-  }
+function render(){
+ const a=visible();if(!a.includes(active))active=a[0]||null
+ $('rows').replaceChildren()
+ for(const r of a){
+ const t=r.tr=document.createElement('tr'),p=pending(r)
+ t.innerHTML='<td>'+(p?'<input type="checkbox" aria-label="Selecionar para importar">':'')+'</td><td title="'+esc(r.unidade)+'">'+esc(r.codunidade)+'</td><td><b>'+esc(r.aluno)+'</b><small>'+esc(r.serie)+' · '+esc(r.cadastro)+'</small><small class="tag"></small></td><td>'+esc(r.curso_txt)+'</td><td>'+esc(r.instituicao_txt)+'</td><td>'+esc(r.cls)+'</td>'+['v','c'].map(k=>'<td>'+(p?'<input inputmode="numeric" aria-label="'+(k==='v'?'Lista':'Curso')+'" class="'+k+'">':esc(r[k]))+'</td>').join('')+'<td>'+(p?'<button>Importar</button>':r.status==='A'?'Conferida':'Recusada')+'</td>'
+ t.onclick=e=>{if(e.target.type!=='checkbox')focusRow(r)}
+ if(p){
+ for(const k of ['v','c']){
+ const i=t.querySelector('.'+k)
+ i.onfocus=()=>focusRow(r)
+ i.oninput=()=>{r.sel=false;syncButtons(r);if(k==='v')$('catalog').replaceChildren()}
+ i.onchange=()=>{const val=i.value.trim();if(val!==r[k]){save([r]);r[k]=val;r.auto=false;sync(r);count();panel();if($('repeat').checked)spread(r)}else {sync(r);panel()}}
+ i.onkeydown=e=>{if(e.key==='Enter'){i.blur();if(k==='v')t.querySelector('.c').focus()}}
+ }
+ t.querySelector('input').onchange=e=>{r.sel=e.target.checked;count()}
+ t.querySelector('button').onclick=e=>{e.stopPropagation();send([r])}
+ }
+ $('rows').append(t);sync(r)
+ }
+ count();panel()
 }
-
-/* ==================== Importar uma aprovação ==================== */
-
-async function importarAprovacao(id) {
-  const vestInput  = document.querySelector(`input[data-vest-id="${id}"]`);
-  const cursoInput = document.querySelector(`input[data-codcurso-id="${id}"]`);
-
-  if (!vestInput || !cursoInput) return;
-
-  const vest     = vestInput.value.trim();
-  const codcurso = cursoInput.value.trim();
-
-  if (!vest || !codcurso) {
-    M.toast({
-      html: 'Informe o VEST e o código do curso antes de importar.',
-      classes: 'red darken-2'
-    });
-    return;
-  }
-
-  try {
-    const res = await fetch(API + 'aprovacoes_unidade_import.php', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, vest, codcurso })
-    });
-
-    const data = await res.json();
-
-    if (!data.ok) {
-      let msg = data.error || 'Erro ao importar aprovação.';
-
-      if (data.error === 'curso_nao_encontrado') {
-        msg = 'Combinação VEST + código de curso não encontrada no cadastro de cursos do vestibular.';
-      } else if (data.error === 'duplicidade_aprovacao') {
-        msg = 'Já existe uma aprovação oficial para este aluno com esse curso/lista.';
-      } else if (data.error === 'ja_importado') {
-        msg = 'Esta aprovação já foi importada anteriormente.';
-      }
-
-      M.toast({ html: msg, classes: 'red darken-2' });
-      return;
-    }
-
-    // Atualiza a linha na tabela com curso/instituição oficiais e status verde
-    const linha   = document.querySelector(`tr[data-id="${id}"]`);
-    const tdCurso = linha?.querySelector('.col-curso-txt');
-    const tdInst  = linha?.querySelector('.col-inst-txt');
-    const tdStat  = linha?.querySelector('.col-status');
-
-    if (tdCurso) tdCurso.textContent = data.curso || '';
-    if (tdInst)  tdInst.textContent  = data.instituicao || '';
-    if (tdStat)  tdStat.innerHTML    = '<span class="chip-status st-conferido">Conferido</span>';
-
-    M.toast({
-      html: 'Aprovação importada para o cadastro oficial.',
-      classes: 'green darken-2'
-    });
-
-  } catch (e) {
-    console.error('erro importar aprovacao:', e);
-    M.toast({
-      html: 'Erro de conexão ao importar aprovação.',
-      classes: 'red darken-2'
-    });
-  }
+function syncButtons(r){const b=r.tr.querySelector('input');b.checked=false;b.disabled=true;r.tr.querySelector('button').disabled=true;count()}
+function focusRow(r){
+ if(active===r)return
+ const old=active;active=r;if(old)sync(old);sync(r);panel()
 }
-
-
-/* ==================== Init ==================== */
-
-document.addEventListener('DOMContentLoaded', () => {
-  const selects = document.querySelectorAll('select');
-  M.FormSelect.init(selects);
-
-  carregarAprovacoesUnidade();
-});
-</script>
-
-
-</body>
-</html>
+function save(a){historyEdits.push(a.map(r=>({r,v:r.v,c:r.c,auto:r.auto})));if(historyEdits.length>100)historyEdits.shift()}
+$('undo').onclick=()=>{for(const {r,...s} of historyEdits.pop()){Object.assign(r,s,{sel:false});sync(r)}count();panel();say('Preenchimento desfeito.')}
+async function panel(reset=true){
+ const r=active,v=r?.v
+ if(reset)$('search').value=''
+ $('catalog').replaceChildren();$('apply').disabled=true
+ $('title').textContent=r?.instituicao_txt||'Cursos do vestibular'
+ $('target').textContent=r?[r.aluno,r.curso_txt,v?'Lista '+v:'Informe a lista'].join(' · '):'Nenhuma aprovação selecionada'
+ $('hint').textContent='Informe o código da lista na linha à esquerda.'
+ if(!valid(v))return
+ $('hint').textContent='Buscando cursos…'
+ try{
+ const list=await courses(v)
+ if(r!==active||r.v!==v)return
+ const names=[...new Set(list.map(c=>c.sigla_inst).filter(Boolean))]
+ $('title').textContent=names.length===1?names[0]:'Vestibular '+v
+ $('catalog').replaceChildren()
+ const subset=list.filter(c=>norm([c.curso_id,c.curso,c.sigla_inst,c.periodo].join(' ')).includes(norm($('search').value)))
+ for(const c of subset){
+ const t=document.createElement('tr')
+ t.innerHTML='<td>'+esc(c.curso_id)+'</td><td>'+esc(c.curso)+'<small>'+esc([names.length!==1?c.sigla_inst:'',c.periodo].filter(Boolean).join(' · '))+'</small></td>'
+ if(String(c.curso_id)===r.c)t.className='active'
+ if(pending(r)){
+ t.tabIndex=0;t.onkeydown=e=>{if(e.key==='Enter')t.click()}
+ t.onclick=()=>{if(active!==r||r.v!==v)return
+ if(r.c&&r.c!==String(c.curso_id)&&!confirm('Trocar o código desta linha por '+c.curso_id+'?'))return
+ if(r.c!==String(c.curso_id)){save([r]);r.c=String(c.curso_id);r.sel=r.auto=false;sync(r);count();panel(false)}
+ if($('repeat').checked)spread(r)}
+ }
+ $('catalog').append(t)
+ }
+ $('hint').textContent=subset.length+' cursos encontrados'
+ $('apply').disabled=!pending(r)||!list.length
+ }catch(e){if(r===active&&r.v===v)$('hint').textContent=e.message}
+}
+async function spread(r){
+ const {v,c}=r
+ if(!valid(v)||!pending(r)||!r.inst)return
+ const list=await courses(v).catch(()=>null)
+ if(!list||busy||active!==r||r.v!==v||r.c!==c)return
+ const inst=list.filter(x=>norm(x.sigla_inst)===r.inst)
+ const match=list.filter(x=>String(x.curso_id)===c)
+ if(!inst.length||new Set(inst.map(x=>x.codinst)).size!==1||!inst[0].codinst||c&&(match.length!==1||!inst.includes(match[0])||!r.course||match[0].periodo&&String(match[0].periodo).trim()!=='0'||inst.filter(x=>norm(x.curso)===norm(match[0].curso)).length!==1))return say('Instituição, curso ou período exige conferência individual.')
+ const a=visible().filter(x=>x!==r&&pending(x)&&!x.sel&&x.inst===r.inst&&x.lista===r.lista&&!x.c&&(!x.v||x.v===v)&&(c?x.course===r.course:!x.v))
+ if(!a.length)return say('Nenhuma outra linha compatível em branco.')
+ if(!confirm('Aplicar lista '+v+(c?' e curso '+c+' ('+match[0].curso+')':'')+' em mais '+a.length+' registros de '+r.inst+'? Confira se pertencem ao mesmo vestibular.' ))return
+ save(a);for(const x of a){x.v=v;x.c=c;x.auto=true;sync(x)}count();say(a.length+' linhas preenchidas. Confira antes de selecionar.')
+}
+$('apply').onclick=()=>spread(active)
+$('search').oninput=()=>panel(false)
+$('find').oninput=$('group').onchange=render
+$('next').onclick=()=>{const a=visible(),i=a.indexOf(active),r=a.slice(i+1).concat(a.slice(0,i+1)).find(x=>pending(x)&&!ready(x));if(!r)return say('Nenhuma pendência incompleta.');r.tr.querySelector(valid(r.v)?'.c':'.v').focus()}
+async function send(a){
+ if(busy||!a.length||!a.every(r=>pending(r)&&ready(r)))return
+ if(!confirm('Importar '+a.length+' aprovação(ões) para a listagem oficial de 2027?\n'+a.slice(0,10).map(r=>r.aluno+' • '+r.instituicao_txt+' • '+r.v+' / '+r.c).join('\n')+(a.length>10?'\nE mais '+(a.length-10):'')))return
+ lock(true);let ok=0,dup=0,error=''
+ for(const r of a){
+ say('Processando '+(ok+dup+1)+' de '+a.length+'…')
+ try{
+ const d=await api('aprovacoes_unidade_import.php',{id:Number(r.id),vest:r.v,codcurso:r.c})
+ r.status=d.dup?'R':'A';r.sel=r.auto=false
+ if(d.dup)dup++;else ok++
+ }catch(e){error=' Interrompido em '+r.aluno+' — '+e.message+'. Confira antes de repetir.';break}
+ }
+ if(ok+dup)historyEdits=[]
+ lock(false);render();say(ok+' importadas · '+dup+' duplicadas recusadas.'+error)
+}
+$('batch').onclick=()=>send(visible().filter(r=>r.sel))
+async function load(e){
+ e?.preventDefault()
+ if(busy)return
+ const s=$('state').value,u=$('unit').value
+ if((dirty()||rows.some(r=>r.sel))&&!confirm('Atualizar e perder preenchimentos locais e seleções?'))return restore()
+ lock(true);say('Consultando…')
+ try{
+ const d=await api('aprovacoes_unidade_admin_list.php?status='+s+(+u>0?'&codunidade='+encodeURIComponent(u):''))
+ rows=d.rows.map(r=>{
+ const v=+r.vest_und>0?String(r.vest_und):'',c=+r.codcurso_und>0?String(r.codcurso_und):'',inst=norm(r.instituicao_txt),course=norm(r.curso_txt).replace(/^PSIC$/, 'PSICOLOGIA')
+ return {...r,v,c,v0:v,c0:c,inst,course,key:inst+'|'+course,sel:false,auto:false}
+ })
+ filter=s;unit=u;active=null;cache.clear();historyEdits=[];$('find').value=''
+ limited=rows.length>=500;$('limit').textContent=limited?'Limite de 500 atingido. Filtre por unidade.':''
+ render();say('Códigos locais até a importação. Selecione as linhas conferidas.')
+ }catch(err){restore();say('Consulta falhou. '+err.message);count()}finally{lock(false)}
+}
+function restore(){$('state').value=filter;$('unit').value=unit}
+$('filters').onsubmit=load
+load()
+</script></body></html>
