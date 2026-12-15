@@ -47,6 +47,14 @@
  .avatar{width:72px;height:72px}
 }
 .diss-table-wrap{overflow-x:auto}.diss-summary th,.diss-summary td{text-align:center;white-space:nowrap}.diss-summary th:first-child,.diss-summary td:first-child{text-align:left;white-space:normal;min-width:155px}.diss-summary small{display:block;font-size:10px;color:var(--muted);margin-top:4px;white-space:normal}.diss-note-link{background:transparent;color:var(--blue2);text-decoration:underline;padding:7px;font-size:13px}.diss-note-link:hover{background:#edf4ff}#modalDissDetalhes{width:min(1100px,calc(100vw - 24px))}#dissDetalhesBody h3{margin:12px 0 6px}#dissDetalhesBody p{font-size:12px;color:var(--muted)}
+
+#modalNotas.redacao[open]{width:min(1140px,calc(100vw - 24px));display:flex;flex-direction:column;overflow:hidden}
+#modalNotas.redacao .modalhead{flex:none}
+#modalNotas.redacao .modalbody{min-height:0;padding:0 14px 12px}
+#modalNotas.redacao :is(td,th){white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums;font-size:13px;padding:11px 8px}
+#modalNotas.redacao th{position:sticky;top:0;background:#eaf1fa;color:#103e78}
+#modalNotas.redacao td:nth-child(10){font-weight:bold;color:#103e78}
+#modalNotas.redacao tbody tr:hover{background:#f2f7ff}
 </style></head><body><main class="page">
 <div class="searches">
   <section class="card search-panel" aria-label="Pesquisa de alunos">
@@ -185,6 +193,25 @@ async function dissDigital(m,host){try{
  }catch(e){host.textContent='Correção digital: '+e.message}}
 
 
+function mostrarNotasRedacao(rows){
+ const host=$('notesBody');
+ if(!rows.length){host.textContent='Nenhuma nota disponível para essa modalidade.';return}
+ const cols=[['data_leitura','Data de leitura'],['cod_unid','Unidade'],['codigo_redacao','Cód. redação'],['tipo_prova','Prova'],...['1','2','3','4','5'].map(n=>['c'+n,'C'+n]),['resultado','Resultado'],['data_insert','Data de inclusão']];
+ const table=dissEl('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+ for(const [,title] of cols)head.append(dissEl('th',title));
+ const list=rows.map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k.toLowerCase(),v])));
+ list.sort((a,b)=>String(b.data_leitura||'').localeCompare(String(a.data_leitura||'')));
+ for(const row of list){
+   const tr=body.insertRow();
+   for(const [k] of cols){
+     let v=row[k];
+     if(k==='codigo_redacao')v=v||row.qrcode||row.qr_code||row.cod_redacao;
+     if(k.startsWith('data_')&&v)v=String(v).replace(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d:\d\d:\d\d)(?:\.\d+)?$/,'$3/$2/$1 $4');
+     tr.insertCell().textContent=v==null||v===''?'—':v;
+   }
+ }
+ host.replaceChildren(table);host.scrollTop=0;host.scrollLeft=0;
+}
 const titles={enem:'Notas — ENEM',fuvestao:'Notas — FUVESTÃO',testes:'Notas — TESTES',dissertativos:'Notas — DISSERTATIVOS',redacao:'Notas — REDAÇÃO'};
-document.querySelectorAll('[data-nota]').forEach(b=>b.addEventListener('click',async()=>{const tipo=b.dataset.nota;$('tituloNotas').textContent=titles[tipo];$('notesBody').textContent='Carregando notas...';$('modalNotas').showModal();try{const j=await get('notas',{matricula:matriculaAtual,tipo});const rows=j.registros||[];if(tipo==='dissertativos'){const digital=dissEl('section','Carregando correção digital...');const manual=dissEl('section');manual.append(dissEl('h3','Histórico manual'));$('notesBody').replaceChildren(digital,manual);dissDigital(matriculaAtual,digital);if(!rows.length){manual.append(dissEl('p','Nenhuma nota manual.'));return}const t=dissEl('table'),hr=t.createTHead().insertRow(),cols=Object.keys(rows[0]);for(const col of cols)hr.append(dissEl('th',col));const tb=t.createTBody();for(const r of rows){const tr=tb.insertRow();for(const col of cols)tr.insertCell().textContent=r[col]??'—'}manual.append(t);return}if(!rows.length){$('notesBody').textContent='Nenhuma nota disponível para essa modalidade.';return}const columns=Object.keys(rows[0]);const table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');for(const col of columns){const th=document.createElement('th');th.textContent=col;tr.append(th)}head.append(tr);table.append(head);const body=document.createElement('tbody');for(const r of rows){const tr=document.createElement('tr');for(const col of columns){const td=document.createElement('td');td.textContent=r[col]??'—';tr.append(td)}body.append(tr)}table.append(body);$('notesBody').replaceChildren(table)}catch(e){$('notesBody').textContent=e.message}}));$('fecharNotas').onclick=()=>$('modalNotas').close();
+document.querySelectorAll('[data-nota]').forEach(b=>b.addEventListener('click',async()=>{const tipo=b.dataset.nota;$('modalNotas').classList.toggle('redacao',tipo==='redacao');$('tituloNotas').textContent=titles[tipo];$('notesBody').textContent='Carregando notas...';$('modalNotas').showModal();try{const j=await get('notas',{matricula:matriculaAtual,tipo});const rows=j.registros||[];if(tipo==='redacao')return mostrarNotasRedacao(rows);if(tipo==='dissertativos'){const digital=dissEl('section','Carregando correção digital...');const manual=dissEl('section');manual.append(dissEl('h3','Histórico manual'));$('notesBody').replaceChildren(digital,manual);dissDigital(matriculaAtual,digital);if(!rows.length){manual.append(dissEl('p','Nenhuma nota manual.'));return}const t=dissEl('table'),hr=t.createTHead().insertRow(),cols=Object.keys(rows[0]);for(const col of cols)hr.append(dissEl('th',col));const tb=t.createTBody();for(const r of rows){const tr=tb.insertRow();for(const col of cols)tr.insertCell().textContent=r[col]??'—'}manual.append(t);return}if(!rows.length){$('notesBody').textContent='Nenhuma nota disponível para essa modalidade.';return}const columns=Object.keys(rows[0]);const table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');for(const col of columns){const th=document.createElement('th');th.textContent=col;tr.append(th)}head.append(tr);table.append(head);const body=document.createElement('tbody');for(const r of rows){const tr=document.createElement('tr');for(const col of columns){const td=document.createElement('td');td.textContent=r[col]??'—';tr.append(td)}body.append(tr)}table.append(body);$('notesBody').replaceChildren(table)}catch(e){$('notesBody').textContent=e.message}}));$('fecharNotas').onclick=()=>$('modalNotas').close();
 </script></body></html>
