@@ -199,7 +199,7 @@ $('full').onclick=run(async()=>{if(document.fullscreenElement)await document.exi
 document.addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'Sair da tela cheia':'Tela cheia');
 function filterItems(){
  $('count').textContent=all.filter(f=>!['LIBERADA','IGNORADA'].includes(f.estado)).length+' de '+all.length+' a conferir';
- items=all.filter(f=>!$('pending').checked||f.estado==='PENDENTE');
+ items=all.filter(f=>f.estado!=='IGNORADA'&&(!$('pending').checked||f.estado==='PENDENTE'));
  $('sheet').replaceChildren(...items.map((f,i)=>new Option('Folha '+f.sequencia+' · '+(f.estado||'Na fila'),i)));
  (items.length?$('filters'):$('review')).append($('queueTools'));
  $('queue').replaceChildren(...items.map((f,i)=>{
@@ -228,7 +228,7 @@ async function picture(){
 function editable(){return cur&&['PENDENTE','PRONTA'].includes(cur.estado)}
 function display(i){
  epoch++;cur=items[i];$('sheet').selectedIndex=cur?i:-1;$('prev').disabled=i<=0;$('next').disabled=i>=items.length-1;
- $('work').hidden=!cur;if(!cur){picture();say('Nenhuma folha neste filtro.');return}
+ $('work').hidden=!cur;if(!cur){picture();say(all.length&&all.every(f=>f.estado==='IGNORADA')?'Lote conferido. Todas as folhas foram ignoradas.':'Nenhuma folha neste filtro.');return}
  if($('msg').textContent==='Nenhuma folha neste filtro.')say();
  $('caption').textContent='Lote '+lot+' · Imagem '+cur.sequencia;
  for(const [k,b] of Array.from($('queue').children).entries())b.setAttribute('aria-current',String(k===i));
@@ -258,7 +258,7 @@ async function act(action){
    const v=await check();if(!v)return;
    if(!confirm('Liberar '+args.matricula+' · '+v.aluno+' para '+args.codigo+' · '+v.tema.tipoprova+'?\nUnidade '+(v.unidade||cur.unidade)+(v.outra?'\nOutra folha tem estes dados. Confirmar esta como válida?':'')))return;
    args.duplicada=v.outra?'1':'0'
-  }else if(action==='ignorar'){args.motivo=prompt('Motivo para ignorar esta folha?');if(!args.motivo)return}
+  }else if(action==='ignorar'){args.motivo='Ignorada pelo operador. '+(cur.motivo||'').slice(0,50)}
   else if(!confirm('Devolver esta folha à fila de leitura?'))return;
   say('Salvando…');const j=await api(action,args);
   say(j.protocolo?'Protocolo '+j.protocolo+' liberado para integração.':action==='reler'?'Folha devolvida ao OMR.':'Folha ignorada.');
