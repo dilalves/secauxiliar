@@ -1,6 +1,52 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conferência de redações</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef3fa;color:#193654;font:14px/1.45 "Segoe UI",Arial}header{background:linear-gradient(90deg,#0b3b78,#154f92);padding:16px 22px;color:white;display:flex;align-items:center;justify-content:space-between}h1,h2{font-size:19px;margin:0}h2{font-size:16px}main{max-width:1560px;margin:auto;padding:16px}section,aside{background:white;border:1px solid #cfdeed;border-radius:10px;padding:16px;min-width:0;overflow:auto}button,select,input{font:inherit;border:1px solid #c4d4e5;border-radius:6px;padding:8px 11px;color:#123e70;background:white;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{background:#e8f1fc}button.primary{background:#104880;color:white}button:disabled{opacity:.5;cursor:default}.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}table{border-collapse:collapse;width:100%;margin-top:14px;white-space:nowrap}td,th{border-bottom:1px solid #e2eaf3;text-align:left;padding:10px}th{background:#eaf1fa;font-size:13px}tr:hover{background:#f5f9ff}.bad{color:#a03319}.good{color:#086742}.muted,small{color:#536d87}#work{grid-template-columns:minmax(0,1fr) 335px;gap:12px}#work:not([hidden]){display:grid}#viewer{height:calc(100dvh - 235px);min-height:390px;overflow:auto;background:#dfe8f2;margin-top:10px;text-align:center}img{display:block;margin:auto}aside label{display:block;margin:10px 0;font-weight:600}aside input:not([type=checkbox]){width:100%;font-size:17px;margin-top:3px}aside button.primary{width:100%;margin:10px 0}#sheet{max-width:285px}#msg{font-weight:600;white-space:pre-wrap}#info{padding:10px;background:#f2f6fc;white-space:pre-line;border-radius:6px}#reason{overflow-wrap:anywhere}#tools{margin-bottom:10px}#zoom{width:110px}#cancel{color:#9d311c}body.busy main{pointer-events:none} @media(max-width:880px){#work:not([hidden]){grid-template-columns:1fr}main{padding:8px}#viewer{height:50vh}header{flex-wrap:wrap}}
+body:has(#review:not([hidden])) header{display:none}
+body:has(#review:not([hidden])) main{padding:0;max-width:none;height:100dvh;display:flex;flex-direction:column}
+#review:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:1;background:white;font-size:13px}
+#review button{font-size:12px;padding:7px 9px;border-radius:4px}
+#review button:not(.primary){background:#edf3f9}
+#review button:not(.primary):hover{background:#dae9fa}
+#tools{margin:0;padding:7px 10px;color:white;background:linear-gradient(90deg,#0b3b78,#154f92);gap:6px}
+#tools strong{display:block;font-size:14px}
+#title{font-size:12px}
+#count{margin-left:auto;background:#eff5fc;color:#123e70;padding:4px 9px;border-radius:18px}
+#work:not([hidden]){grid-template-columns:clamp(172px,var(--side,13vw),25vw) minmax(0,1fr) clamp(235px,17vw,305px);gap:0;min-height:0;flex:1}
+#work>*{min-height:0;min-width:0;border:0;border-radius:0;padding:10px}
+#work nav{display:flex;flex-direction:column;border-right:1px solid #ccd9e6;gap:8px;background:#fff}
+#work aside{border-left:1px solid #ccd9e6;overflow-wrap:anywhere}
+#work aside .muted{font-size:12px}
+#info{margin-bottom:8px}
+#work section{display:flex;flex-direction:column;padding:0;overflow:hidden}
+#work section .bar{padding:6px 9px;gap:5px;border-bottom:1px solid #d2deea}
+#caption{margin-right:auto}
+#work #viewer{flex:1;height:auto;min-height:0;margin:0;padding:10px 0;background:#e8edf3;overscroll-behavior:contain}
+#img{box-shadow:0 2px 9px #13284433}
+#queue{min-height:0;overflow:auto;overscroll-behavior:contain}
+#queue button{width:100%;display:flex;align-items:center;gap:5px;margin-bottom:4px;text-align:left;font-weight:400}
+#queue .filename{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#queue button[aria-current=true]{background:#e0eeff;border-color:#0b4789;box-shadow:inset 3px 0 #0b4789;font-weight:700}
+#queue b{background:#dbe5f1;color:#385575;padding:1px 5px;border-radius:4px}
+#queue .PENDENTE{background:#fff0c1;color:#955500}
+#queue .LIBERADA,#queue .PRONTA{background:#d6f4e6;color:#086542}
+#size{display:block;width:100%;margin:3px 0}
+#review input[type=range]{padding:0;accent-color:#154f92;vertical-align:middle}
+#review nav .bar{gap:4px}#review nav .bar button{flex:1}
+#msg:empty{display:none}#msg{margin:4px 10px;font-size:13px}
+#review:fullscreen{height:100dvh;overflow:auto}
+#review:fullscreen #msg{display:block}
+#review #zoom{width:85px}#pct{min-width:36px}
+@media(max-width:980px){#work:not([hidden]){grid-template-columns:150px minmax(0,1fr) 220px}#sizeLabel{display:none}}
+@media(max-width:740px){body:has(#review:not([hidden])) main{height:auto}#work:not([hidden]){display:block;overflow:auto}#queue{max-height:145px}#work #viewer{flex:auto;height:55vh}#work section{display:block}#count{margin-left:0}#review:fullscreen #work{flex:auto}}
+#paper{position:relative;width:max-content;margin:auto}#layer{position:absolute;inset:0;pointer-events:none}
+.mask,.mask i{position:absolute;border:1px solid currentColor;color:#1264b8;background:#2283ee0c}
+.mask i{pointer-events:none;border-radius:50%}.mask i.filled{background:#1072ed55;border-width:2px}
+.mask.warn,.mask i.warn{color:#db2547}.mask.move{pointer-events:auto;cursor:move;touch-action:none;user-select:none}
+.mask span{position:absolute;bottom:100%;left:-1px;white-space:nowrap;font:11px Arial;background:#165da4;color:white;padding:1px 4px}
+.mask.warn span{background:#be2642}.mask b{position:absolute;width:11px;height:11px;right:-5px;bottom:-5px;background:currentColor;border:1px solid white;cursor:nwse-resize}
+#resultMask{font-weight:600;color:#184a79}#group{padding:5px;font-size:12px}
+#hint{font-size:12px;padding:4px 9px;background:#f0f5fa}
+#queueTools{padding:4px 0}
 </style></head><body>
 <header><h1>Conferência de lotes — Redações</h1><span>ADMIN · Paulista</span></header>
 <main><p id="msg" role="status"></p>
@@ -8,8 +54,10 @@
 <p class="muted">O painel ADMIN processa as imagens. Confira a matrícula e o código antes de liberar cada folha para integração.</p>
 <table><thead><tr><th>Lote</th><th>Unidade</th><th>Recebido em</th><th>Folhas</th><th>Prontas</th><th>Pendentes</th><th>Liberadas</th><th>Ignoradas</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="rows"></tbody></table></section>
 <div id="review" hidden>
-<div class="bar" id="tools"><button id="back">← Lotes</button><b id="title"></b><button id="prev">Anterior</button><select id="sheet" aria-label="Folha"></select><button id="next">Próxima</button><label><input id="pending" type="checkbox"> Só pendências</label><button id="update">Atualizar</button></div>
-<div id="work"><section><div class="bar"><label><input id="original" type="checkbox"> Original</label><button id="fit">Folha inteira</button><button id="wide">Ajustar largura</button><label>Zoom <input id="zoom" type="range" min="10" max="200" value="40"></label><button id="rotate">Girar visualização</button></div><div id="viewer"><img id="img" alt="Folha de redação"></div></section>
+<div class="bar" id="tools"><div><strong>Conferência de folhas — Redações</strong><span id="title"></span></div><span id="count"></span><button id="back">Voltar aos lotes</button><button id="update">Atualizar</button><button id="full">Tela cheia</button></div>
+<div id="queueTools"><label><input id="pending" type="checkbox"> Só pendências</label></div>
+<div id="work"><nav aria-label="Fila de imagens"><b>Fila de imagens</b><label id="sizeLabel" class="muted">Largura da lista<input type="range" id="size" min="172" max="390" value="190"></label><div id="filters"></div><select id="sheet" hidden aria-label="Folha"></select><div id="queue"></div><div class="bar"><button id="prev">Anterior</button><button id="next">Próxima</button></div></nav>
+<section><div class="bar"><b id="caption"></b><label><input id="original" type="checkbox"> Original</label><button id="fit">Folha inteira</button><button id="wide">Ajustar largura</button><label>Zoom <input id="zoom" type="range" min="1" max="200" value="40"></label><span id="pct"></span><button id="rotate">Girar 90°</button></div><div class="bar"><label><input type="checkbox" checked id="masks"> Máscaras</label><select id="group" aria-label="Grupo de leitura"><option value="">Todos os grupos</option><option value="MATRICULA">Matrícula</option><option value="QR_CODE">QR Code</option><option value="COD_REDACAO">Código impresso</option><option value="marks">Marcadores</option></select><button id="again" disabled>Reler região</button><button id="undo" disabled>Desfazer ajuste</button><span id="resultMask" role="status"></span></div><div id="hint">Arraste uma região ou ajuste pelo canto inferior direito. Vermelho indica dúvida de leitura. Ajustes locais na folha alinhada, sem rotação.</div><div id="viewer"><div id="paper"><img draggable="false" id="img" alt="Folha de redação"><div id="layer"></div></div></div></section>
 <aside><h2 id="state"></h2><p id="reason" class="bad"></p><div id="read" class="muted"></div>
 <label>Matrícula<input id="mat" maxlength="7" inputmode="numeric" autocomplete="off"></label>
 <label>Código da redação<input id="code" maxlength="5" inputmode="numeric" autocomplete="off"></label>
@@ -19,10 +67,100 @@
 <div class="bar"><button id="retry">Reler OMR</button><button id="cancel">Ignorar folha</button></div>
 <p class="muted">A liberação envia a folha inteira para a fila do agendador. A rotação acima afeta apenas a visualização.</p>
 </aside></div></div></main>
-<script>
+<script src="jsQR.js"></script><script>
 'use strict';
 const $=id=>document.getElementById(id),url='https://apisec.secauxiliar.com.br/sec/redacoes_conferencia.php';
 let lots=[],lot=0,all=[],items=[],cur=null,epoch=0,pic='',angle=0,busy=false,seq=0;
+const labels={MATRICULA:'Matrícula',QR_CODE:'QR Code',COD_REDACAO:'Código impresso'};
+let model=null,regions={},drag=null,historyMask=[],revision=0;
+async function maskApi(acao,data={}){
+ const r=await fetch(new URL('redacoes_mascaras.php',url),{method:'POST',credentials:'include',cache:'no-store',body:new URLSearchParams({acao,...data})});
+ const j=await r.json();if(!j.ok)throw Error(j.error||'Falha na consulta da máscara.');return j
+}
+function resetMasks(){
+ revision++;drag=null;historyMask=[];regions={};$('layer').replaceChildren();$('resultMask').textContent='';
+ $('group').value='';$('undo').disabled=$('again').disabled=true
+}
+async function loadMasks(n){
+ try{
+ if(!model)model=(await maskApi('mascaras')).campos;
+ if(n!==seq)return;
+ regions=JSON.parse(JSON.stringify(model));drawMasks()
+ }catch(e){if(n===seq)$('resultMask').textContent='Máscaras indisponíveis. Confira redacoes_mascaras.php.'}
+}
+function place(el,f){
+ Object.assign(el.style,{left:f.x*100+'%',top:f.y*100+'%',width:f.w*100+'%',height:f.h*100+'%'})
+}
+function drawMasks(){
+ const root=$('layer'),sel=$('group').value;
+ root.replaceChildren();root.hidden=!$('masks').checked||$('original').checked||angle%360!==0;
+ $('again').disabled=root.hidden||!editable()||!labels[sel]||!regions[sel];
+ $('undo').disabled=root.hidden||!historyMask.length;
+ for(const [k,f] of Object.entries(regions)){
+  if(sel&&sel!==k&&!(sel==='marks'&&k.startsWith('MARCA_')))continue;
+  const el=document.createElement('div');el.className='mask';place(el,f);
+  const mat=k==='MATRICULA',qr=k==='QR_CODE';
+  const doubt=mat?!/^\d{7}$/.test(cur.omr):labels[k]&&(!(qr?cur.qr:cur.ocr)||(cur.qr&&cur.ocr&&cur.qr!==cur.ocr));
+  if(doubt)el.classList.add('warn');
+  if(mat)for(let i=0;i<70;i++){
+   const dot=document.createElement('i'),row=Math.floor(i/10),col=i%10;
+   const w=(f.bubble_w||.8)/10,h=(f.bubble_h||.75)/7;
+   place(dot,{x:(col+.5)/10-w/2,y:(row+.5)/7-h/2,w,h});
+   if(cur.omr?.[row]===String(col))dot.className='filled';
+   if(cur.omr?.[row]==='?')dot.classList.add('warn');
+   el.append(dot)
+  }
+  el.title=labels[k]||k;
+  if(labels[k]){
+   const label=document.createElement('span');label.textContent=labels[k];el.append(label);
+   if(k==='COD_REDACAO')label.style.top='100%';
+   if(editable()){
+    const handle=document.createElement('b');el.append(handle);el.classList.add('move');
+    el.onpointerdown=e=>{
+     if(e.button!==0||busy)return;e.preventDefault();
+     const box=root.getBoundingClientRect();
+     drag={k,start:{...f},x:e.clientX,y:e.clientY,resize:e.target===handle,box};el.setPointerCapture(e.pointerId)
+    };
+    el.onpointermove=e=>{
+     if(!drag||drag.k!==k)return;
+     const d=drag,dx=(e.clientX-d.x)/d.box.width,dy=(e.clientY-d.y)/d.box.height;
+     if(d.resize){f.w=Math.max(.01,Math.min(1-f.x,d.start.w+dx));f.h=Math.max(.004,Math.min(1-f.y,d.start.h+dy))}
+     else{f.x=Math.max(0,Math.min(1-f.w,d.start.x+dx));f.y=Math.max(0,Math.min(1-f.h,d.start.y+dy))}
+     place(el,f)
+    };
+    el.onpointerup=el.onpointercancel=()=>{
+     if(!drag)return;historyMask.push([k,drag.start]);drag=null;revision++;$('group').value=k;drawMasks();
+     $('resultMask').textContent='Confira o ajuste e clique em Reler região.'
+    }
+   }
+  }
+  root.append(el)
+ }
+}
+$('masks').onchange=$('group').onchange=drawMasks;
+$('undo').onclick=()=>{const [k,f]=historyMask.pop();regions[k]=f;$('group').value=k;revision++;drawMasks();$('resultMask').textContent='Ajuste desfeito. Releia para atualizar o valor.'};
+$('again').onclick=async()=>{
+ if(busy||$('again').disabled)return;
+ const k=$('group').value,n=++revision,which=k==='MATRICULA'?'mat':'code',f=regions[k];
+ $('again').disabled=true;$('resultMask').textContent='Relendo '+labels[k]+'…';
+ try{
+ const j=await maskApi('reler',{id:cur.id,versao:cur.versao,campo:k,x:f.x,y:f.y,w:f.w,h:f.h});
+ let value=j.valor;
+ if(k==='QR_CODE'){
+  if(!window.jsQR)throw Error('Confira o arquivo jsQR.js em PAGINAS.');
+  const im=new Image();im.src=j.imagem;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;
+  const ctx=c.getContext('2d');ctx.drawImage(im,0,0);value=window.jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data.trim();
+  if(!/^\d{5}$/.test(value))throw Error('QR não identificado. Ajuste a região.')
+ }
+ if(n!==revision||busy)return;
+ $('resultMask').textContent=labels[k]+' · '+value;
+ if(value.includes('?')){$('resultMask').textContent+=' · Confira manualmente os dígitos em dúvida.';return}
+ if($(which).value!==value&&!confirm('Usar '+value+' no campo '+(which==='mat'?'Matrícula':'Código da redação')+' desta folha?'))return;
+ $(which).value=value;check()
+ }catch(e){if(n===revision)$('resultMask').textContent=e.message}
+ finally{if(n===revision)drawMasks()}
+};
+
 function say(s='',bad=false){$('msg').textContent=s;$('msg').className=bad?'bad':'good'}
 async function api(acao,data={}){
  const r=await fetch(url,{method:'POST',credentials:'include',cache:'no-store',body:new URLSearchParams({acao,...data})});
@@ -49,26 +187,41 @@ function list(){
 async function refresh(){lots=(await api('lotes')).lotes;list()}
 async function openLot(id,after=false){
  const data=await api('folhas',{id});lot=id;all=data.folhas;
- $('home').hidden=true;$('review').hidden=false;
+ $('review').prepend($('msg'));$('home').hidden=true;$('review').hidden=false;
  $('title').textContent='Lote '+id+' · Unidade '+(all[0]?.unidade||'');
  if(!after){say();$('pending').checked=false}
  filterItems()
 }
+$('filters').append($('queueTools'));
+$('size').oninput=()=>$('work').style.setProperty('--side',$('size').value+'px');
+$('size').oninput();
+$('full').onclick=run(async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await $('review').requestFullscreen()});
+document.addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'Sair da tela cheia':'Tela cheia');
 function filterItems(){
+ $('count').textContent=all.filter(f=>!['LIBERADA','IGNORADA'].includes(f.estado)).length+' de '+all.length+' a conferir';
  items=all.filter(f=>!$('pending').checked||f.estado==='PENDENTE');
  $('sheet').replaceChildren(...items.map((f,i)=>new Option('Folha '+f.sequencia+' · '+(f.estado||'Na fila'),i)));
+ (items.length?$('filters'):$('review')).append($('queueTools'));
+ $('queue').replaceChildren(...items.map((f,i)=>{
+  const b=document.createElement('button'),name=document.createElement('span'),mark=document.createElement('b');
+  const state=f.estado||'FILA';
+  name.className='filename';name.textContent=f.arquivo_original||'Imagem '+f.id;
+  mark.className=state;mark.textContent=({PRONTA:'✓',PENDENTE:'!',LIBERADA:'✓✓',IGNORADA:'–',LENDO:'…'})[state]||'○';
+  b.title=name.textContent+' · '+state;b.setAttribute('aria-label',f.sequencia+' '+b.title);
+  b.append(f.sequencia+' ',name,mark);b.onclick=()=>{if(i!==$('sheet').selectedIndex)display(i)};return b;
+ }));
  const i=items.findIndex(f=>['PENDENTE','PRONTA'].includes(f.estado));
  display(Math.max(i,0))
 }
 function fit(full){const im=$('img'),v=$('viewer');if(!im.naturalWidth)return;
  const pct=Math.min(200,100*(v.clientWidth-14)/im.naturalWidth,full?100*(v.clientHeight-14)/im.naturalHeight:200);
- $('zoom').value=pct;im.style.width=im.naturalWidth*pct/100+'px';v.scrollTop=v.scrollLeft=0}
+ $('zoom').value=pct;$('pct').textContent=Math.round(pct)+'%';im.style.width=im.naturalWidth*pct/100+'px';v.scrollTop=v.scrollLeft=0}
 async function picture(){
- const n=++seq;const im=$('img');im.removeAttribute('src');if(pic)URL.revokeObjectURL(pic);
+ resetMasks();const n=++seq;const im=$('img');im.removeAttribute('src');if(pic)URL.revokeObjectURL(pic);
  angle=0;im.style.transform='';$('release').disabled=true;
  if(!cur)return;
  try{const blob=await api('imagem',{id:cur.id,original:$('original').checked?'1':''});
- if(n!==seq)return;pic=URL.createObjectURL(blob);im.src=pic;await im.decode();if(n!==seq)return;fit(false);
+ if(n!==seq)return;pic=URL.createObjectURL(blob);im.src=pic;await im.decode();if(n!==seq)return;fit(false);if(+$("original").checked===0&&+cur.alinhou)loadMasks(n);
  $('release').disabled=!editable()||!+cur.alinhou||$('original').checked
  }catch(e){if(n===seq)say('Imagem indisponível. '+e.message,true)}
 }
@@ -76,6 +229,10 @@ function editable(){return cur&&['PENDENTE','PRONTA'].includes(cur.estado)}
 function display(i){
  epoch++;cur=items[i];$('sheet').selectedIndex=cur?i:-1;$('prev').disabled=i<=0;$('next').disabled=i>=items.length-1;
  $('work').hidden=!cur;if(!cur){picture();say('Nenhuma folha neste filtro.');return}
+ if($('msg').textContent==='Nenhuma folha neste filtro.')say();
+ $('caption').textContent='Lote '+lot+' · Imagem '+cur.sequencia;
+ for(const [k,b] of Array.from($('queue').children).entries())b.setAttribute('aria-current',String(k===i));
+ $('queue').children[i].scrollIntoView({block:'nearest'});
  $('state').textContent=(cur.estado||'Na fila')+(cur.envio_id?' · Protocolo '+cur.envio_id:'');
  $('reason').textContent=cur.motivo||'';
  $('read').textContent='OMR '+(cur.omr||'—')+' · QR '+(cur.qr||'—')+' · OCR '+(cur.ocr||'—');
@@ -109,12 +266,12 @@ async function act(action){
  }catch(e){say(e.message,true)}finally{busy=false;document.body.classList.remove('busy');$('review').inert=false}
 }
 $('filter').onchange=$('unit').oninput=list;$('reload').onclick=run(refresh);
-$('back').onclick=run(async()=>{epoch++;seq++;lot=0;$('home').hidden=false;$('review').hidden=true;say();await refresh()});
+$('back').onclick=run(async()=>{if(document.fullscreenElement)await document.exitFullscreen();$('review').parentElement.prepend($('msg'));epoch++;seq++;lot=0;$('home').hidden=false;$('review').hidden=true;say();await refresh()});
 $('update').onclick=run(()=>openLot(lot,true));$('pending').onchange=filterItems;
 $('sheet').onchange=()=>display(+$('sheet').value);$('prev').onclick=()=>display($('sheet').selectedIndex-1);$('next').onclick=()=>display($('sheet').selectedIndex+1);
 $('original').onchange=picture;$('fit').onclick=()=>fit(true);$('wide').onclick=()=>fit(false);
-$('zoom').oninput=()=>$('img').style.width=$('img').naturalWidth*$('zoom').value/100+'px';
-$('rotate').onclick=()=>{$('img').style.transform='rotate('+(angle+=90)+'deg)'};
+$('zoom').addEventListener('input',()=>$('pct').textContent=$('zoom').value+'%');$('zoom').oninput=()=>$('img').style.width=$('img').naturalWidth*$('zoom').value/100+'px';
+$('rotate').onclick=()=>{$('img').style.transform='rotate('+(angle+=90)+'deg)';drawMasks()};
 for(const k of ['mat','code','college'])$(k).oninput=()=>{epoch++;$('info').textContent='Consulte os dados após a alteração.'};
 $('validate').onclick=check;$('release').onclick=()=>act('liberar');$('retry').onclick=()=>act('reler');$('cancel').onclick=()=>act('ignorar');
 run(refresh)();setInterval(()=>{if(!lot&&!document.hidden)run(refresh)()},20000);
