@@ -43,7 +43,7 @@ aside td,aside th{padding:12px 16px;font-size:14px}aside td:first-child{color:#1
 <div class="bar"><b id="summary">Carregando…</b><span id="limit"></span></div>
 <div class="scroll"><table><thead><tr><th>Sel.</th><th>Unid.</th><th>Aluno<small>Série · Cadastro</small></th><th>Curso informado</th><th>Instituição</th><th>Cls</th><th>Lista</th><th>Curso</th><th>Ação</th></tr></thead><tbody id="rows"></tbody></table></div>
 </section>
-<aside><div><h2 id="title">Cursos do vestibular</h2><div id="target"></div><input id="search" type="search" placeholder="Pesquisar código ou nome do curso"></div>
+<aside><div><h2 id="title">Cursos do vestibular</h2><div id="target"></div><select hidden id="vestChoice" style="width:100%;margin-top:10px" aria-label="Escolher vestibular"></select><input id="search" type="search" placeholder="Pesquisar código ou nome do curso"></div>
 <div class="scroll"><table><thead><tr><th>Código</th><th>Nome do curso</th></tr></thead><tbody id="catalog"></tbody></table></div>
 <div class="bar"><span id="hint"></span><button id="apply">Preencher semelhantes</button></div></aside></div>
 <footer><span id="note" role="status"></span><button id="undo">Desfazer preenchimento</button><button id="next">Próxima pendência</button><button class="primary" id="batch">Importar selecionadas</button></footer>
@@ -94,12 +94,12 @@ function render(){
  for(const r of a){
  const t=r.tr=document.createElement('tr'),p=pending(r)
  t.innerHTML='<td>'+(p?'<input type="checkbox" aria-label="Selecionar para importar">':'')+'</td><td title="'+esc(r.unidade)+'">'+esc(r.codunidade)+'</td><td><b>'+esc(r.aluno)+'</b><small>'+esc(r.serie)+' · '+esc(r.cadastro)+'</small><small class="tag"></small></td><td>'+esc(r.curso_txt)+'</td><td>'+esc(r.instituicao_txt)+'</td><td>'+esc(r.cls)+'</td>'+['v','c'].map(k=>'<td>'+(p?'<input inputmode="numeric" aria-label="'+(k==='v'?'Lista':'Curso')+'" class="'+k+'">':esc(r[k]))+'</td>').join('')+'<td>'+(p?'<button>Importar</button>':r.status==='A'?'Conferida':'Recusada')+'</td>'
- t.onclick=e=>{if(e.target.type!=='checkbox')focusRow(r)}
+ t.onclick=e=>{if(!e.target.closest('input,button'))focusRow(r,true)}
  if(p){
  for(const k of ['v','c']){
  const i=t.querySelector('.'+k)
- i.onfocus=()=>focusRow(r)
- i.oninput=()=>{r.sel=false;syncButtons(r);if(k==='v')$('catalog').replaceChildren()}
+ i.onfocus=()=>focusRow(r,k==='c')
+ i.oninput=()=>{lookup++;$('vestChoice').hidden=true;r.sel=false;syncButtons(r);if(k==='v')$('catalog').replaceChildren()}
  i.onchange=()=>{const val=i.value.trim();if(val!==r[k]){save([r]);r[k]=val;r.auto=false;sync(r);count();panel();if($('repeat').checked)spread(r)}else {sync(r);panel()}}
  i.onkeydown=e=>{if(e.key==='Enter'){i.blur();if(k==='v')t.querySelector('.c').focus()}}
  }
@@ -111,20 +111,46 @@ function render(){
  count();panel()
 }
 function syncButtons(r){const b=r.tr.querySelector('input');b.checked=false;b.disabled=true;r.tr.querySelector('button').disabled=true;count()}
-function focusRow(r){
- if(active===r)return
- const old=active;active=r;if(old)sync(old);sync(r);panel()
+let lookup=0, vestibulares=null
+function focusRow(r,discover=false){
+ if(active===r){if(discover)identify(r);return}
+ const old=active;active=r;if(old)sync(old);sync(r);panel();if(discover)identify(r)
+}
+async function identify(r){
+ if(!pending(r)||r.v||r.c||busy||!r.inst)return
+ const token=++lookup
+ const choice=$('vestChoice')
+ choice.hidden=true
+ $('hint').textContent='Consultando vestibulares de 2027…'
+ try{
+ if(!vestibulares)vestibulares=api('vestibulares_list.php').then(d=>d.rows.filter(x=>Number(x.listagem)===2027&&valid(String(x.id)))).catch(e=>{vestibulares=null;throw e})
+ const all=await vestibulares
+ if(token!==lookup||active!==r||busy||r.v||r.c)return
+ const matches=all.filter(x=>[norm(x.sigla),norm(x.instituicao)].includes(r.inst))
+ function choose(x){
+ if(token!==lookup||active!==r||busy||r.v||r.c||!pending(r))return
+ save([r]);r.v=String(x.id);r.auto=true;sync(r);count();panel()
+ if($('repeat').checked)spread(r)
+ }
+ if(matches.length===1&&Number(matches[0].ativo)===1)return choose(matches[0])
+ const options=matches.length?matches:all
+ choice.replaceChildren(new Option('Escolha o vestibular de 2027',''))
+ for(const x of options)choice.add(new Option([x.id,x.sigla,x.instituicao,x.semestre?x.semestre+'º semestre':'',Number(x.ativo)===1?'':'Inativo'].filter(Boolean).join(' · '),x.id))
+ choice.hidden=!options.length
+ choice.onchange=()=>{const x=options.find(x=>String(x.id)===choice.value);if(x)choose(x)}
+ $('hint').textContent=matches.length?'Confira a lista e o semestre antes de escolher.':'Sem correspondência exata. Escolha a lista ou digite o código.'
+ }catch(e){if(token===lookup)$('hint').textContent='Consulta indisponível. Digite a lista manualmente.'}
 }
 function save(a){historyEdits.push(a.map(r=>({r,v:r.v,c:r.c,auto:r.auto})));if(historyEdits.length>100)historyEdits.shift()}
 $('undo').onclick=()=>{for(const {r,...s} of historyEdits.pop()){Object.assign(r,s,{sel:false});sync(r)}count();panel();say('Preenchimento desfeito.')}
 async function panel(reset=true){
  const r=active,v=r?.v
- if(reset)$('search').value=''
+ if(reset){lookup++;$('vestChoice').hidden=true;$('search').value=''}
  $('catalog').replaceChildren();$('apply').disabled=true
  $('title').textContent=r?.instituicao_txt||'Cursos do vestibular'
  $('target').textContent=r?[r.aluno,r.curso_txt,v?'Lista '+v:'Informe a lista'].join(' · '):'Nenhuma aprovação selecionada'
  $('hint').textContent='Informe o código da lista na linha à esquerda.'
- if(!valid(v))return
+ if(!valid(v)){if(r&&!v&&pending(r))$('hint').textContent='Clique no nome do aluno para localizar a lista ou digite o código.';return}
  $('hint').textContent='Buscando cursos…'
  try{
  const list=await courses(v)
@@ -195,7 +221,7 @@ async function load(e){
  const v=+r.vest_und>0?String(r.vest_und):'',c=+r.codcurso_und>0?String(r.codcurso_und):'',inst=norm(r.instituicao_txt),course=norm(r.curso_txt).replace(/^PSIC$/, 'PSICOLOGIA')
  return {...r,v,c,v0:v,c0:c,inst,course,key:inst+'|'+course,sel:false,auto:false}
  })
- filter=s;unit=u;active=null;cache.clear();historyEdits=[];$('find').value=''
+ filter=s;unit=u;active=null;vestibulares=null;cache.clear();historyEdits=[];$('find').value=''
  limited=rows.length>=500;$('limit').textContent=limited?'Limite de 500 atingido. Filtre por unidade.':''
  render();say('Códigos locais até a importação. Selecione as linhas conferidas.')
  }catch(err){restore();say('Consulta falhou. '+err.message);count()}finally{lock(false)}
