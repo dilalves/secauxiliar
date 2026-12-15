@@ -47,6 +47,8 @@ body:has(#review:not([hidden])) main{padding:0;max-width:none;height:100dvh;disp
 #resultMask{font-weight:600;color:#184a79}#group{padding:5px;font-size:12px}
 #hint{font-size:12px;padding:4px 9px;background:#f0f5fa}
 #queueTools{padding:4px 0}
+#layer .mask i.cursorBolha{border:3px solid #ffbd00;box-shadow:0 0 0 2px #072954,inset 0 0 0 1px #072954;z-index:4;background:transparent}
+#bolhaAtual{display:block;font-weight:700;color:#08467a}
 </style></head><body>
 <header><h1>Conferência de lotes — Redações</h1><span>ADMIN · Paulista</span></header>
 <main><p id="msg" role="status"></p>
@@ -59,7 +61,7 @@ body:has(#review:not([hidden])) main{padding:0;max-width:none;height:100dvh;disp
 <div id="work"><nav aria-label="Fila de imagens"><b>Fila de imagens</b><label id="sizeLabel" class="muted">Largura da lista<input type="range" id="size" min="172" max="390" value="190"></label><div id="filters"></div><select id="sheet" hidden aria-label="Folha"></select><div id="queue"></div><div class="bar"><button id="prev">Anterior</button><button id="next">Próxima</button></div></nav>
 <section><div class="bar"><b id="caption"></b><label><input id="original" type="checkbox"> Original</label><button id="fit">Folha inteira</button><button id="wide">Ajustar largura</button><label>Zoom <input id="zoom" type="range" min="1" max="200" value="40"></label><span id="pct"></span><button id="rotate">Girar 90°</button></div><div class="bar"><label><input type="checkbox" checked id="masks"> Máscaras</label><select id="group" aria-label="Grupo de leitura"><option value="">Todos os grupos</option><option value="MATRICULA">Matrícula</option><option value="QR_CODE">QR Code</option><option value="COD_REDACAO">Código impresso</option><option value="marks">Marcadores</option></select><button id="again" disabled>Reler região</button><button id="undo" disabled>Desfazer ajuste</button><span id="resultMask" role="status"></span></div><div id="hint">Arraste uma região ou ajuste pelo canto inferior direito. Vermelho indica dúvida de leitura. Ajustes locais na folha alinhada, sem rotação.</div><div id="viewer"><div id="paper"><img draggable="false" id="img" alt="Folha de redação"><div id="layer"></div></div></div></section>
 <aside><h2 id="state"></h2><p id="reason" class="bad"></p><div id="read" class="muted"></div>
-<div style="background:#edf5ff;color:#103f75;padding:8px;line-height:1.6;border-radius:5px"><b>← →</b> Selecionar dígito<br><b>0–9</b> Substituir dígito<br><b>F2</b> Próxima dúvida ou confirmar</div>
+<div style="background:#edf5ff;color:#103f75;padding:8px;line-height:1.6;border-radius:5px"><b>← →</b> Mover sobre as bolhas<br><b>0–9</b> Substituir dígito<br><b>F2</b> Confirmar bolha ou prosseguir<span id="bolhaAtual" aria-live="polite"></span></div>
 <label>Matrícula<input id="mat" maxlength="7" inputmode="numeric" autocomplete="off"></label>
 <label>Código da redação<input id="code" maxlength="5" inputmode="numeric" autocomplete="off"></label>
 <label><input id="college" type="checkbox"> Colégio sem cadastro</label>
@@ -78,7 +80,14 @@ async function maskApi(acao,data={}){
  const r=await fetch(new URL('redacoes_mascaras.php',url),{method:'POST',credentials:'include',cache:'no-store',body:new URLSearchParams({acao,...data})});
  const j=await r.json();if(!j.ok)throw Error(j.error||'Falha na consulta da máscara.');return j
 }
+let escolha=null;
+function limparEscolha(){
+ escolha=null;
+ $('bolhaAtual').textContent='';
+ $('layer').querySelector('.cursorBolha')?.classList.remove('cursorBolha')
+}
 function resetMasks(){
+ limparEscolha();
  revision++;drag=null;historyMask=[];regions={};$('layer').replaceChildren();$('resultMask').textContent='';
  $('group').value='';$('undo').disabled=$('again').disabled=true
 }
@@ -96,6 +105,7 @@ function drawMasks(){
  const root=$('layer'),sel=$('group').value;
  root.replaceChildren();root.hidden=!$('masks').checked||$('original').checked||angle%360!==0;
  $('again').disabled=root.hidden||!editable()||!labels[sel]||!regions[sel];
+ if(root.hidden||sel&&sel!=='MATRICULA')limparEscolha();
  $('undo').disabled=root.hidden||!historyMask.length;
  for(const [k,f] of Object.entries(regions)){
   if(sel&&sel!==k&&!(sel==='marks'&&k.startsWith('MARCA_')))continue;
@@ -109,6 +119,7 @@ function drawMasks(){
    place(dot,{x:(col+.5)/10-w/2,y:(row+.5)/7-h/2,w,h});
    if(cur.omr?.[row]===String(col))dot.className='filled';
    if(cur.omr?.[row]==='?')dot.classList.add('warn');
+   if(escolha?.linha===row&&escolha.numero===col)dot.classList.add('cursorBolha');
    el.append(dot)
   }
   el.title=labels[k]||k;
@@ -232,7 +243,7 @@ function selecionarDigito(campo, pos){
  campo.setSelectionRange(i,i+1)
 }
 const matriculaCampo=$('mat');
-matriculaCampo.title='Use ← e → para selecionar um dígito e digite para substituir.';
+matriculaCampo.title='Use ← e → sobre as bolhas da linha com dúvida. F2 confirma a escolha.';
 const digitFields=[matriculaCampo,$('code')];
 function focusDigit(el,pos){
  el.focus({preventScroll:true});
@@ -248,11 +259,38 @@ function nextIssue(){
  }
  return false
 }
+matriculaCampo.addEventListener('input',limparEscolha);
+matriculaCampo.addEventListener('pointerdown',limparEscolha);
+function moverBolha(linha,delta){
+ if(!regions.MATRICULA||$('original').checked||angle%360){
+  $('bolhaAtual').textContent='Use a folha alinhada, sem giro, e aguarde a máscara.';return
+ }
+ $('masks').checked=true;
+ if($('group').value)$('group').value='MATRICULA';
+ const atual=escolha?.linha===linha?escolha.numero:(delta>0?-1:10);
+ const numero=Math.max(0,Math.min(9,atual+delta));
+ escolha={linha,numero};
+ focusDigit(matriculaCampo,linha);
+ drawMasks();
+ $('bolhaAtual').textContent='Linha '+(linha+1)+' · Bolha '+numero+' · F2 confirma';
+ $('layer').querySelector('.cursorBolha')?.scrollIntoView({block:'nearest',inline:'nearest'})
+}
 document.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||busy||drag||$('review').hidden||$('work').hidden||!editable())return;
  if(e.key==='F2'){
   e.preventDefault();
-  if(e.repeat||nextIssue())return;
+  if(e.repeat)return;
+  if(escolha){
+   const {linha,numero}=escolha;
+   limparEscolha();
+   if(matriculaCampo.value[linha]==='?'){
+    matriculaCampo.setRangeText(String(numero),linha,linha+1,'end');
+    matriculaCampo.dispatchEvent(new Event('input',{bubbles:true}));
+    if(!nextIssue())$('bolhaAtual').textContent='Matrícula ajustada. F2 para conferir e liberar.';
+   }
+   return
+  }
+  if(nextIssue())return;
   if($('release').disabled){say('Para liberar, aguarde a folha alinhada e desmarque Original.',true);return}
   $('release').click();return
  }
@@ -262,11 +300,16 @@ document.addEventListener('keydown',e=>{
  const el=active?e.target:matriculaCampo;
  if(!el.value.length||el.disabled)return;
  e.preventDefault();
+ if(el===matriculaCampo&&el.value.includes('?')){
+  const linha=el.value[el.selectionStart]==='?'?el.selectionStart:el.value.indexOf('?');
+  moverBolha(linha,e.key==='ArrowLeft'?-1:1);return
+ }
  const pos=active?(e.key==='ArrowLeft'?el.selectionStart-1:el.selectionEnd):
   (el.value.includes('?')?el.value.indexOf('?'):e.key==='ArrowLeft'?el.value.length-1:0);
  focusDigit(el,pos)
 });
 function display(i){
+ limparEscolha();
  epoch++;cur=items[i];$('sheet').selectedIndex=cur?i:-1;$('prev').disabled=i<=0;$('next').disabled=i>=items.length-1;
  $('work').hidden=!cur;if(!cur){picture();say(all.length&&all.every(f=>f.estado==='IGNORADA')?'Lote conferido. Todas as folhas foram ignoradas.':'Nenhuma folha neste filtro.');return}
  if($('msg').textContent==='Nenhuma folha neste filtro.')say();
