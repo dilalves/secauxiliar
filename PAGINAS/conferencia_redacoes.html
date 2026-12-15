@@ -1,0 +1,121 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conferência de redações</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3fa;color:#193654;font:14px/1.45 "Segoe UI",Arial}header{background:linear-gradient(90deg,#0b3b78,#154f92);padding:16px 22px;color:white;display:flex;align-items:center;justify-content:space-between}h1,h2{font-size:19px;margin:0}h2{font-size:16px}main{max-width:1560px;margin:auto;padding:16px}section,aside{background:white;border:1px solid #cfdeed;border-radius:10px;padding:16px;min-width:0;overflow:auto}button,select,input{font:inherit;border:1px solid #c4d4e5;border-radius:6px;padding:8px 11px;color:#123e70;background:white;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{background:#e8f1fc}button.primary{background:#104880;color:white}button:disabled{opacity:.5;cursor:default}.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}table{border-collapse:collapse;width:100%;margin-top:14px;white-space:nowrap}td,th{border-bottom:1px solid #e2eaf3;text-align:left;padding:10px}th{background:#eaf1fa;font-size:13px}tr:hover{background:#f5f9ff}.bad{color:#a03319}.good{color:#086742}.muted,small{color:#536d87}#work{grid-template-columns:minmax(0,1fr) 335px;gap:12px}#work:not([hidden]){display:grid}#viewer{height:calc(100dvh - 235px);min-height:390px;overflow:auto;background:#dfe8f2;margin-top:10px;text-align:center}img{display:block;margin:auto}aside label{display:block;margin:10px 0;font-weight:600}aside input:not([type=checkbox]){width:100%;font-size:17px;margin-top:3px}aside button.primary{width:100%;margin:10px 0}#sheet{max-width:285px}#msg{font-weight:600;white-space:pre-wrap}#info{padding:10px;background:#f2f6fc;white-space:pre-line;border-radius:6px}#reason{overflow-wrap:anywhere}#tools{margin-bottom:10px}#zoom{width:110px}#cancel{color:#9d311c}body.busy main{pointer-events:none} @media(max-width:880px){#work:not([hidden]){grid-template-columns:1fr}main{padding:8px}#viewer{height:50vh}header{flex-wrap:wrap}}
+</style></head><body>
+<header><h1>Conferência de lotes — Redações</h1><span>ADMIN · Paulista</span></header>
+<main><p id="msg" role="status"></p>
+<section id="home"><div class="bar"><h2>Lotes das unidades</h2><input id="unit" placeholder="Unidade" size="8" maxlength="4" aria-label="Unidade"><select id="filter" aria-label="Situação"><option value="">Em andamento</option><option>AGUARDANDO_OMR</option><option>EM_CONFERENCIA</option><option>CONFERIDO</option><option value="*">Todos</option></select><button id="reload">Atualizar</button></div>
+<p class="muted">O painel ADMIN processa as imagens. Confira a matrícula e o código antes de liberar cada folha para integração.</p>
+<table><thead><tr><th>Lote</th><th>Unidade</th><th>Recebido em</th><th>Folhas</th><th>Prontas</th><th>Pendentes</th><th>Liberadas</th><th>Ignoradas</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="rows"></tbody></table></section>
+<div id="review" hidden>
+<div class="bar" id="tools"><button id="back">← Lotes</button><b id="title"></b><button id="prev">Anterior</button><select id="sheet" aria-label="Folha"></select><button id="next">Próxima</button><label><input id="pending" type="checkbox"> Só pendências</label><button id="update">Atualizar</button></div>
+<div id="work"><section><div class="bar"><label><input id="original" type="checkbox"> Original</label><button id="fit">Folha inteira</button><button id="wide">Ajustar largura</button><label>Zoom <input id="zoom" type="range" min="10" max="200" value="40"></label><button id="rotate">Girar visualização</button></div><div id="viewer"><img id="img" alt="Folha de redação"></div></section>
+<aside><h2 id="state"></h2><p id="reason" class="bad"></p><div id="read" class="muted"></div>
+<label>Matrícula<input id="mat" maxlength="7" inputmode="numeric" autocomplete="off"></label>
+<label>Código da redação<input id="code" maxlength="5" inputmode="numeric" autocomplete="off"></label>
+<label><input id="college" type="checkbox"> Colégio sem cadastro</label>
+<div id="info"></div><button id="validate">Consultar dados</button>
+<button id="release" class="primary">Confirmar e liberar para integração</button>
+<div class="bar"><button id="retry">Reler OMR</button><button id="cancel">Ignorar folha</button></div>
+<p class="muted">A liberação envia a folha inteira para a fila do agendador. A rotação acima afeta apenas a visualização.</p>
+</aside></div></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),url='https://apisec.secauxiliar.com.br/sec/redacoes_conferencia.php';
+let lots=[],lot=0,all=[],items=[],cur=null,epoch=0,pic='',angle=0,busy=false,seq=0;
+function say(s='',bad=false){$('msg').textContent=s;$('msg').className=bad?'bad':'good'}
+async function api(acao,data={}){
+ const r=await fetch(url,{method:'POST',credentials:'include',cache:'no-store',body:new URLSearchParams({acao,...data})});
+ if(acao==='imagem'&&r.ok&&r.headers.get('content-type')?.includes('image/jpeg'))return r.blob();
+ const j=await r.json();if(!j.ok)throw Error(j.error||'Falha na consulta.');return j
+}
+function run(fn){return async()=>{if(busy)return;try{await fn()}catch(e){say(e.message,true)}}}
+function list(){
+ const filter=$('filter').value;
+ $('rows').replaceChildren();
+ for(const l of lots){
+  if(!$('unit').value.trim()||l.unidade.startsWith($('unit').value.trim())){
+   if(filter!=='*'&&(filter?l.status!==filter:l.status==='CONFERIDO'))continue;
+   const row=$('rows').insertRow();
+   for(const k of ['id','unidade','recebido_em','total','prontas','pendentes','liberadas','ignoradas','status']){
+    const td=row.insertCell();td.textContent=String(l[k]).replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1').replaceAll('_',' ');
+    if(k==='pendentes'&&+l[k])td.className='bad'
+   }
+   const b=document.createElement('button');b.textContent=l.status==='CONFERIDO'?'Consultar':'Conferir';b.onclick=run(()=>openLot(l.id));row.insertCell().append(b)
+  }
+ }
+ if(!$('rows').children.length){const t=$('rows').insertRow().insertCell();t.colSpan=10;t.textContent='Nenhum lote neste filtro.'}
+}
+async function refresh(){lots=(await api('lotes')).lotes;list()}
+async function openLot(id,after=false){
+ const data=await api('folhas',{id});lot=id;all=data.folhas;
+ $('home').hidden=true;$('review').hidden=false;
+ $('title').textContent='Lote '+id+' · Unidade '+(all[0]?.unidade||'');
+ if(!after){say();$('pending').checked=false}
+ filterItems()
+}
+function filterItems(){
+ items=all.filter(f=>!$('pending').checked||f.estado==='PENDENTE');
+ $('sheet').replaceChildren(...items.map((f,i)=>new Option('Folha '+f.sequencia+' · '+(f.estado||'Na fila'),i)));
+ const i=items.findIndex(f=>['PENDENTE','PRONTA'].includes(f.estado));
+ display(Math.max(i,0))
+}
+function fit(full){const im=$('img'),v=$('viewer');if(!im.naturalWidth)return;
+ const pct=Math.min(200,100*(v.clientWidth-14)/im.naturalWidth,full?100*(v.clientHeight-14)/im.naturalHeight:200);
+ $('zoom').value=pct;im.style.width=im.naturalWidth*pct/100+'px';v.scrollTop=v.scrollLeft=0}
+async function picture(){
+ const n=++seq;const im=$('img');im.removeAttribute('src');if(pic)URL.revokeObjectURL(pic);
+ angle=0;im.style.transform='';$('release').disabled=true;
+ if(!cur)return;
+ try{const blob=await api('imagem',{id:cur.id,original:$('original').checked?'1':''});
+ if(n!==seq)return;pic=URL.createObjectURL(blob);im.src=pic;await im.decode();if(n!==seq)return;fit(false);
+ $('release').disabled=!editable()||!+cur.alinhou||$('original').checked
+ }catch(e){if(n===seq)say('Imagem indisponível. '+e.message,true)}
+}
+function editable(){return cur&&['PENDENTE','PRONTA'].includes(cur.estado)}
+function display(i){
+ epoch++;cur=items[i];$('sheet').selectedIndex=cur?i:-1;$('prev').disabled=i<=0;$('next').disabled=i>=items.length-1;
+ $('work').hidden=!cur;if(!cur){picture();say('Nenhuma folha neste filtro.');return}
+ $('state').textContent=(cur.estado||'Na fila')+(cur.envio_id?' · Protocolo '+cur.envio_id:'');
+ $('reason').textContent=cur.motivo||'';
+ $('read').textContent='OMR '+(cur.omr||'—')+' · QR '+(cur.qr||'—')+' · OCR '+(cur.ocr||'—');
+ $('mat').value=cur.matricula||'';$('code').value=cur.codigo||'';$('college').checked=false;
+ $('original').checked=!+cur.alinhou;$('original').disabled=!+cur.alinhou;
+ for(const k of ['mat','code','college','retry','cancel','validate'])$(k).disabled=!editable();
+ $('info').textContent='';picture();if(editable())check()
+}
+function fields(){return {id:cur.id,versao:cur.versao,matricula:$('mat').value.trim(),codigo:$('code').value.trim(),colegio:+$('college').checked}}
+async function check(){
+ const n=++epoch;$('info').textContent='Consultando…';
+ try{const v=await api('validar',fields());if(n!==epoch)return;
+ $('info').textContent=[v.aluno+' · '+(v.unidade||cur.unidade),v.tema.tipoprova,v.tema.caderno,v.tema.tema1,v.outra?'Possível duplicidade com folha ID '+v.outra:''].filter(Boolean).join('\n');return v
+ }catch(e){if(n===epoch)$('info').textContent=e.message}
+}
+async function act(action){
+ if(!editable()||busy)return;
+ busy=true;document.body.classList.add('busy');$('review').inert=true;
+ try{
+  const args=fields();
+  if(action==='liberar'){
+   if($('release').disabled)return;
+   const v=await check();if(!v)return;
+   if(!confirm('Liberar '+args.matricula+' · '+v.aluno+' para '+args.codigo+' · '+v.tema.tipoprova+'?\nUnidade '+(v.unidade||cur.unidade)+(v.outra?'\nOutra folha tem estes dados. Confirmar esta como válida?':'')))return;
+   args.duplicada=v.outra?'1':'0'
+  }else if(action==='ignorar'){args.motivo=prompt('Motivo para ignorar esta folha?');if(!args.motivo)return}
+  else if(!confirm('Devolver esta folha à fila de leitura?'))return;
+  say('Salvando…');const j=await api(action,args);
+  say(j.protocolo?'Protocolo '+j.protocolo+' liberado para integração.':action==='reler'?'Folha devolvida ao OMR.':'Folha ignorada.');
+  await openLot(lot,true)
+ }catch(e){say(e.message,true)}finally{busy=false;document.body.classList.remove('busy');$('review').inert=false}
+}
+$('filter').onchange=$('unit').oninput=list;$('reload').onclick=run(refresh);
+$('back').onclick=run(async()=>{epoch++;seq++;lot=0;$('home').hidden=false;$('review').hidden=true;say();await refresh()});
+$('update').onclick=run(()=>openLot(lot,true));$('pending').onchange=filterItems;
+$('sheet').onchange=()=>display(+$('sheet').value);$('prev').onclick=()=>display($('sheet').selectedIndex-1);$('next').onclick=()=>display($('sheet').selectedIndex+1);
+$('original').onchange=picture;$('fit').onclick=()=>fit(true);$('wide').onclick=()=>fit(false);
+$('zoom').oninput=()=>$('img').style.width=$('img').naturalWidth*$('zoom').value/100+'px';
+$('rotate').onclick=()=>{$('img').style.transform='rotate('+(angle+=90)+'deg)'};
+for(const k of ['mat','code','college'])$(k).oninput=()=>{epoch++;$('info').textContent='Consulte os dados após a alteração.'};
+$('validate').onclick=check;$('release').onclick=()=>act('liberar');$('retry').onclick=()=>act('reler');$('cancel').onclick=()=>act('ignorar');
+run(refresh)();setInterval(()=>{if(!lot&&!document.hidden)run(refresh)()},20000);
+</script></body></html>
