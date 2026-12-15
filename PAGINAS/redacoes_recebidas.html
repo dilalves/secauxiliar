@@ -2,16 +2,18 @@
 <title>Redações recebidas | SEC-AUXILIAR</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f1f5fa;color:#182f4a;font:14px/1.45 "Segoe UI",Arial,sans-serif}main{padding:18px;max-width:1750px;margin:auto}header,nav,footer,form,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer,.bar{justify-content:space-between}h1{font-size:23px;margin:0;color:#123e70}small,.muted{color:#566e86;font-size:12px;display:block}button,select,input{font:inherit;color:#163d69;background:white;border:1px solid #c9d7e6;border-radius:6px;min-height:36px;padding:7px 12px;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:#2673bd;background:#eff6ff}button:disabled{opacity:.5;cursor:default}.primary,.primary:hover{background:#125395;color:white}nav{margin:16px 0}nav button{flex:1;min-width:120px;text-align:left;position:relative;padding:12px 15px;border-color:#d7e1ee;color:#476078}nav button:before{content:"";display:inline-block;background:var(--tone);border-radius:50%;height:9px;width:9px;margin-right:7px}nav button.active{box-shadow:inset 0 -3px var(--tone);border-color:var(--tone)}nav b{display:block;font-size:25px;color:#143961}section{background:white;border:1px solid #d9e3ed;border-radius:10px;overflow:hidden}form,footer{padding:14px}form{align-items:flex-end}label{font-size:12px;font-weight:600;display:grid;gap:4px}label:first-child{flex:1;min-width:200px}input,select{font-size:14px;font-weight:400}#grid{overflow:auto;max-height:calc(100vh - 325px);min-height:140px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:10px 12px;border-bottom:1px solid #e3eaf2;text-align:left;white-space:nowrap}th{position:sticky;top:0;background:#e9f1fb;color:#214977;z-index:1}tr:hover{background:#f7fbff}td:nth-child(3),td:nth-child(4){white-space:normal;min-width:155px;max-width:280px;overflow-wrap:anywhere}.pill{padding:4px 9px;border-radius:14px;font-size:12px;font-weight:600;background:#edf3fa;color:#235389}.INTEGRADO{color:#126348;background:#e0f5eb}.AGUARDANDO{color:#855109;background:#fff3cd}.ERRO{color:#a22b38;background:#ffeaed}td button{min-height:30px;padding:4px 10px}footer{border-top:1px solid #e3eaf2}#msg{padding:24px;text-align:center}dialog{width:min(1080px,96vw);padding:0;border:0;border-radius:10px;color:inherit;max-height:95dvh}dialog::backdrop{background:#0a203ab5}.bar,#details{padding:12px 16px}#details{white-space:pre-line;max-height:21vh;overflow:auto}#sheet{overflow:auto;background:#dbe5ef;height:60vh;text-align:center;padding:10px}#sheet img{width:100%;max-width:760px}#sheet.zoom img{width:auto;max-width:none}#details:empty{display:none}[hidden]{display:none!important}@media(max-width:720px){main{padding:10px}nav{gap:6px}nav button{min-width:102px;padding:8px;font-size:12px}#grid{max-height:60vh}label:first-child{flex-basis:100%}}
+.canal{display:inline-flex;align-items:center;gap:5px;color:#174e89;font-weight:600}.canal.UNIDADE{color:#116957}
 </style></head><body><main>
 <header><div><h1>Redações recebidas</h1><span class="muted" id="scope"></span></div><button id="refresh">↻ Atualizar</button></header>
 <nav id="cards" aria-label="Filtrar por situação"></nav>
 <section><form id="filters">
 <label>Buscar<input id="search" type="search" placeholder="Matrícula, nome, código ou tema" maxlength="100"></label>
+<label>Origem<select id="origin"><option value="">Todas as origens</option><option value="ALUNO">Aluno</option><option value="UNIDADE">Unidade</option></select></label>
 <label id="unitWrap" hidden>Unidade<select id="unit"></select></label>
 <label>Envio de<input id="from" type="date"></label><label>Até<input id="to" type="date"></label>
 <button class="primary">Consultar</button><button type="button" id="clear">Limpar</button></form>
 <div id="msg" role="status"></div>
-<div id="grid" hidden><table><thead><tr><th>Recebido em</th><th>Unidade</th><th>Aluno / matrícula</th><th>Proposta</th><th>Integração</th><th>Integrado em</th><th>Folha</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="grid" hidden><table><thead><tr><th>Recebido em</th><th>Origem</th><th>Unidade</th><th>Aluno / matrícula</th><th>Proposta</th><th>Integração</th><th>Integrado em</th><th>Folha</th></tr></thead><tbody id="rows"></tbody></table></div>
 <footer><span id="amount" class="muted"></span><div><button id="prev">Anterior</button> <span id="page"></span> <button id="next">Próxima</button></div></footer></section>
 <p class="muted">A unidade vem da matrícula ativa. “Integrada” indica entrega ao sistema de correção. A nota não é consultada nesta tela.</p>
 </main><dialog id="viewer"><div class="bar"><b id="caption"></b><div><button id="zoom">Ampliar</button> <button id="close">Fechar</button></div></div><div id="details"></div><div id="sheet"><span id="loading"></span><img id="photo" hidden alt="Folha de redação alinhada"></div></dialog>
@@ -30,7 +32,7 @@ async function api(values){
  if(values.acao==='imagem'){if(!res.headers.get('content-type')?.startsWith('image/jpeg'))throw Error('Imagem indisponível.');return res.blob()}
  const data=await res.json();if(!data.linhas)throw Error('Sessão inválida. Entre novamente no SEC.');return data
 }
-function apply(){applied={busca:$('search').value.trim(),de:$('from').value,ate:$('to').value,unidade:general?$('unit').value:''};load(1)}
+function apply(){applied={origem:$('origin').value,busca:$('search').value.trim(),de:$('from').value,ate:$('to').value,unidade:general?$('unit').value:''};load(1)}
 async function load(number){
  const seq=++request;
  $('grid').hidden=true;$('rows').replaceChildren();$('msg').hidden=false;$('msg').textContent='Consultando envios…';
@@ -54,6 +56,13 @@ async function load(number){
    const row=text($('rows'),'tr','');
    const td=v=>text(row,'td',v);
    const received=td(date(r.data_envio));text(received,'small','Protocolo '+r.id);
+   const unidade=r.origem==='UNIDADE';
+   const canal=text(td(''),'span',unidade?'Unidade':r.origem==='ALUNO'?'Aluno':'—');
+   if(unidade||r.origem==='ALUNO'){
+    canal.className='canal '+r.origem;
+    canal.title=unidade?'Enviada em lote pela unidade':'Enviada pelo aluno';
+    canal.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+(unidade?'<path d="M3 21h18M5 21V3h14v18M9 7h1m4 0h1M9 11h1m4 0h1M10 21v-6h4v6"/>':'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>')+'</svg>');
+   }
    td(r.unidade||'Sem vínculo');
    const who=td(r.nome||'Sem identificação');text(who,'small',r.matricula);
    const prop=td([r.qrcode,r.prova].filter(Boolean).join(' · '));text(prop,'small',r.caderno||r.tema1||'');
