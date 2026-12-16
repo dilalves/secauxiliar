@@ -49,6 +49,10 @@ body:has(#review:not([hidden])) main{padding:0;max-width:none;height:100dvh;disp
 #queueTools{padding:4px 0}
 #layer .mask i.cursorBolha{border:3px solid #ffbd00;box-shadow:0 0 0 2px #072954,inset 0 0 0 1px #072954;z-index:4;background:transparent}
 #bolhaAtual{display:block;font-weight:700;color:#08467a}
+#teclas button{padding:6px;margin:0}#teclas button.ativo{background:#ffea9d;border:2px solid #ce8500;color:#142d47}
+#layer .mask i.atual{background:#ef244521;border-width:2px}
+#layer .mask i.cursorBolha.atual{background:#ffca3044}
+#numeros{margin:8px 0}
 </style></head><body>
 <header><h1>Conferência de lotes — Redações</h1><span>ADMIN · Paulista</span></header>
 <main><p id="msg" role="status"></p>
@@ -61,12 +65,17 @@ body:has(#review:not([hidden])) main{padding:0;max-width:none;height:100dvh;disp
 <div id="work"><nav aria-label="Fila de imagens"><b>Fila de imagens</b><label id="sizeLabel" class="muted">Largura da lista<input type="range" id="size" min="172" max="390" value="190"></label><div id="filters"></div><select id="sheet" hidden aria-label="Folha"></select><div id="queue"></div><div class="bar"><button id="prev">Anterior</button><button id="next">Próxima</button></div></nav>
 <section><div class="bar"><b id="caption"></b><label><input id="original" type="checkbox"> Original</label><button id="fit">Folha inteira</button><button id="wide">Ajustar largura</button><label>Zoom <input id="zoom" type="range" min="1" max="200" value="40"></label><span id="pct"></span><button id="rotate">Girar 90°</button></div><div class="bar"><label><input type="checkbox" checked id="masks"> Máscaras</label><select id="group" aria-label="Grupo de leitura"><option value="">Todos os grupos</option><option value="MATRICULA">Matrícula</option><option value="QR_CODE">QR Code</option><option value="COD_REDACAO">Código impresso</option><option value="marks">Marcadores</option></select><button id="again" disabled>Reler região</button><button id="undo" disabled>Desfazer ajuste</button><span id="resultMask" role="status"></span></div><div id="hint">Arraste uma região ou ajuste pelo canto inferior direito. Vermelho indica dúvida de leitura. Ajustes locais na folha alinhada, sem rotação.</div><div id="viewer"><div id="paper"><img draggable="false" id="img" alt="Folha de redação"><div id="layer"></div></div></div></section>
 <aside><h2 id="state"></h2><p id="reason" class="bad"></p><div id="read" class="muted"></div>
-<div style="background:#edf5ff;color:#103f75;padding:8px;line-height:1.6;border-radius:5px"><b>← →</b> Mover sobre as bolhas<br><b>0–9</b> Substituir dígito<br><b>F2</b> Confirmar bolha ou prosseguir<span id="bolhaAtual" aria-live="polite"></span></div>
+<div style="background:#edf5ff;color:#103f75;padding:8px;line-height:1.6;border-radius:5px"><b>← →</b> Mover sobre as bolhas<br><b>0–9</b> Substituir dígito<br><b>F2</b> Confirmar e avançar<span id="bolhaAtual" aria-live="polite"></span></div>
+<div id="numeros" hidden><b id="passo"></b>
+<canvas id="amostra" width="500" height="100" style="display:block;width:100%;margin:6px 0"></canvas>
+<div id="teclas" style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px"></div></div>
+<button id="avancar" class="primary" aria-keyshortcuts="F2">F2 · Próximo</button>
+<small style="display:block;margin:5px 0">Na última dúvida, salva a revisão e abre a próxima pendência. Libere para integração separadamente.</small>
 <label>Matrícula<input id="mat" maxlength="7" inputmode="numeric" autocomplete="off"></label>
 <label>Código da redação<input id="code" maxlength="5" inputmode="numeric" autocomplete="off"></label>
 <label><input id="college" type="checkbox"> Colégio sem cadastro</label>
 <div id="info"></div><button id="validate">Consultar dados</button>
-<button id="release" class="primary" aria-keyshortcuts="F2">F2 · Confirmar e liberar para integração</button>
+<button id="release" class="primary">Confirmar e liberar para integração</button>
 <div class="bar"><button id="retry">Reler OMR</button><button id="cancel">Ignorar folha</button></div>
 <p class="muted">A liberação envia a folha inteira para a fila do agendador. A rotação acima afeta apenas a visualização.</p>
 </aside></div></div></main>
@@ -111,14 +120,15 @@ function drawMasks(){
   if(sel&&sel!==k&&!(sel==='marks'&&k.startsWith('MARCA_')))continue;
   const el=document.createElement('div');el.className='mask';place(el,f);
   const mat=k==='MATRICULA',qr=k==='QR_CODE';
-  const doubt=mat?!/^\d{7}$/.test(cur.omr):labels[k]&&(!(qr?cur.qr:cur.ocr)||(cur.qr&&cur.ocr&&cur.qr!==cur.ocr));
+  const doubt=mat?!/^\d{7}$/.test($('mat').value):labels[k]&&(!(qr?cur.qr:cur.ocr)||(cur.qr&&cur.ocr&&cur.qr!==cur.ocr));
   if(doubt)el.classList.add('warn');
   if(mat)for(let i=0;i<70;i++){
    const dot=document.createElement('i'),row=Math.floor(i/10),col=i%10;
    const w=(f.bubble_w||.8)/10,h=(f.bubble_h||.75)/7;
    place(dot,{x:(col+.5)/10-w/2,y:(row+.5)/7-h/2,w,h});
-   if(cur.omr?.[row]===String(col))dot.className='filled';
-   if(cur.omr?.[row]==='?')dot.classList.add('warn');
+   if($('mat').value[row]===String(col))dot.className='filled';
+   if($('mat').value[row]==='?')dot.classList.add('warn');
+   if(row===linhaAtual())dot.classList.add('atual');
    if(escolha?.linha===row&&escolha.numero===col)dot.classList.add('cursorBolha');
    el.append(dot)
   }
@@ -148,6 +158,7 @@ function drawMasks(){
   }
   root.append(el)
  }
+ painelDigitos()
 }
 $('masks').onchange=$('group').onchange=drawMasks;
 $('undo').onclick=()=>{const [k,f]=historyMask.pop();regions[k]=f;$('group').value=k;revision++;drawMasks();$('resultMask').textContent='Ajuste desfeito. Releia para atualizar o valor.'};
@@ -168,7 +179,7 @@ $('again').onclick=async()=>{
  $('resultMask').textContent=labels[k]+' · '+value;
  if(value.includes('?')){$('resultMask').textContent+=' · Confira manualmente os dígitos em dúvida.';return}
  if($(which).value!==value&&!confirm('Usar '+value+' no campo '+(which==='mat'?'Matrícula':'Código da redação')+' desta folha?'))return;
- $(which).value=value;check()
+ $(which).value=value;limparEscolha();check()
  }catch(e){if(n===revision)$('resultMask').textContent=e.message}
  finally{if(n===revision)drawMasks()}
 };
@@ -202,15 +213,15 @@ async function openLot(id,after=false){
  $('review').prepend($('msg'));$('home').hidden=true;$('review').hidden=false;
  $('title').textContent='Lote '+id+' · Unidade '+(all[0]?.unidade||'');
  if(!after){say();$('pending').checked=false}
- filterItems()
+ filterItems(after===true?null:after)
 }
 $('filters').append($('queueTools'));
 $('size').oninput=()=>$('work').style.setProperty('--side',$('size').value+'px');
 $('size').oninput();
 $('full').onclick=run(async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await $('review').requestFullscreen()});
 document.addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'Sair da tela cheia':'Tela cheia');
-function filterItems(){
- $('count').textContent=all.filter(f=>!['LIBERADA','IGNORADA'].includes(f.estado)).length+' de '+all.length+' a conferir';
+function filterItems(depois=null){
+ $('count').textContent=all.filter(f=>!['LIBERADA','IGNORADA'].includes(f.estado)).length+' de '+all.length+' a liberar · '+all.filter(f=>f.estado==='PENDENTE').length+' pendentes';
  items=all.filter(f=>f.estado!=='IGNORADA'&&(!$('pending').checked||f.estado==='PENDENTE'));
  $('sheet').replaceChildren(...items.map((f,i)=>new Option('Folha '+f.sequencia+' · '+(f.estado||'Na fila'),i)));
  (items.length?$('filters'):$('review')).append($('queueTools'));
@@ -222,7 +233,11 @@ function filterItems(){
   b.title=name.textContent+' · '+state;b.setAttribute('aria-label',f.sequencia+' '+b.title);
   b.append(f.sequencia+' ',name,mark);b.onclick=()=>{if(i!==$('sheet').selectedIndex)display(i);else if(editable()&&!nextIssue())focusDigit(matriculaCampo,0)};return b;
  }));
- const i=items.findIndex(f=>['PENDENTE','PRONTA'].includes(f.estado));
+ const start=depois&&typeof depois==='object'&&depois.id!=null?all.findIndex(f=>f.id===depois.id):-1;
+ const ordem=all.slice(start+1).concat(all.slice(0,start+1));
+ const pend=ordem.find(f=>f.estado==='PENDENTE');
+ let i=items.indexOf(pend);
+ if(i<0)i=items.indexOf(ordem.find(f=>f.estado==='PRONTA'));
  display(Math.max(i,0))
 }
 function fit(full){const im=$('img'),v=$('viewer');if(!im.naturalWidth)return;
@@ -259,16 +274,37 @@ function nextIssue(){
  }
  return false
 }
-matriculaCampo.addEventListener('input',limparEscolha);
-matriculaCampo.addEventListener('pointerdown',limparEscolha);
-function moverBolha(linha,delta){
+matriculaCampo.addEventListener('input',()=>{limparEscolha();drawMasks()});
+matriculaCampo.addEventListener('pointerdown',()=>{limparEscolha();painelDigitos()});
+function linhaAtual(){return matriculaCampo.value.indexOf('?')}
+function painelDigitos(){
+ const linha=linhaAtual(),m=matriculaCampo.value;
+ $('numeros').hidden=!editable()||linha<0;
+ $('avancar').disabled=!editable();
+ $('avancar').textContent=linha<0?'F2 · Salvar e avançar':'F2 · Próximo';
+ if(linha<0||!editable())return;
+ $('passo').textContent='Matrícula '+(linha+1)+' · '+(m.split('?').length-1)+' em dúvida';
+ Array.from($('teclas').children).forEach((b,i)=>b.classList.toggle('ativo',escolha?.numero===i));
+ const c=$('amostra'),ctx=c.getContext('2d'),im=$('img'),f=regions.MATRICULA;
+ ctx.clearRect(0,0,500,100);
+ c.hidden=!f||!im.naturalWidth||$('layer').hidden;
+ if(c.hidden)return;
+ ctx.drawImage(im,f.x*im.naturalWidth,(f.y+(linha-.5)*f.h/7)*im.naturalHeight,f.w*im.naturalWidth,2*f.h/7*im.naturalHeight,0,0,500,100);
+ ctx.fillStyle='#183b6030';ctx.fillRect(0,0,500,25);ctx.fillRect(0,75,500,25);
+ if(escolha){ctx.strokeStyle='#f5a700';ctx.lineWidth=5;ctx.strokeRect(50*escolha.numero+3,27,44,46)}
+}
+for(let n=0;n<10;n++){
+ const b=document.createElement('button');b.textContent=n;b.onclick=()=>moverBolha(linhaAtual(),0,n);$('teclas').append(b)
+}
+$('avancar').onclick=()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'F2'}));
+function moverBolha(linha,delta,direto=null){
  if(!regions.MATRICULA||$('original').checked||angle%360){
   $('bolhaAtual').textContent='Use a folha alinhada, sem giro, e aguarde a máscara.';return
  }
  $('masks').checked=true;
  if($('group').value)$('group').value='MATRICULA';
  const atual=escolha?.linha===linha?escolha.numero:(delta>0?-1:10);
- const numero=Math.max(0,Math.min(9,atual+delta));
+ const numero=direto??((atual+delta+10)%10);
  escolha={linha,numero};
  focusDigit(matriculaCampo,linha);
  drawMasks();
@@ -277,6 +313,9 @@ function moverBolha(linha,delta){
 }
 document.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||busy||drag||$('review').hidden||$('work').hidden||!editable())return;
+ if(linhaAtual()>=0&&/^\d$/.test(e.key)&&(!e.target.closest?.('input,select,textarea')||e.target===matriculaCampo)&&matriculaCampo.selectionEnd-matriculaCampo.selectionStart<=1&&regions.MATRICULA&&!$('original').checked&&angle%360===0){
+  e.preventDefault();moverBolha(linhaAtual(),0,Number(e.key));return
+ }
  if(e.key==='F2'){
   e.preventDefault();
   if(e.repeat)return;
@@ -286,13 +325,18 @@ document.addEventListener('keydown',e=>{
    if(matriculaCampo.value[linha]==='?'){
     matriculaCampo.setRangeText(String(numero),linha,linha+1,'end');
     matriculaCampo.dispatchEvent(new Event('input',{bubbles:true}));
-    if(!nextIssue())$('bolhaAtual').textContent='Matrícula ajustada. F2 para conferir e liberar.';
+    drawMasks();
+    if(nextIssue())return;
+    if(!cur.qr||String(cur.qr)!==$('code').value||(cur.ocr&&cur.ocr!==cur.qr)){
+     $('code').focus();$('code').select();$('bolhaAtual').textContent='Confira o código impresso antes de prosseguir com F2.';return
+    }
+    if(!$('release').disabled)act('revisar');
    }
    return
   }
   if(nextIssue())return;
   if($('release').disabled){say('Para liberar, aguarde a folha alinhada e desmarque Original.',true);return}
-  $('release').click();return
+  act('revisar');return
  }
  if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
  const active=digitFields.includes(e.target);
@@ -301,7 +345,7 @@ document.addEventListener('keydown',e=>{
  if(!el.value.length||el.disabled)return;
  e.preventDefault();
  if(el===matriculaCampo&&el.value.includes('?')){
-  const linha=el.value[el.selectionStart]==='?'?el.selectionStart:el.value.indexOf('?');
+  const linha=linhaAtual();
   moverBolha(linha,e.key==='ArrowLeft'?-1:1);return
  }
  const pos=active?(e.key==='ArrowLeft'?el.selectionStart-1:el.selectionEnd):
@@ -317,12 +361,12 @@ function display(i){
  for(const [k,b] of Array.from($('queue').children).entries())b.setAttribute('aria-current',String(k===i));
  $('queue').children[i].scrollIntoView({block:'nearest'});
  $('state').textContent=(cur.estado||'Na fila')+(cur.envio_id?' · Protocolo '+cur.envio_id:'');
- $('reason').textContent=cur.motivo||'';
+ $('reason').textContent=cur.estado==='PENDENTE'?cur.motivo||'':'';
  $('read').textContent='OMR '+(cur.omr||'—')+' · QR '+(cur.qr||'—')+' · OCR '+(cur.ocr||'—');
- $('mat').value=cur.matricula||'';$('code').value=cur.codigo||'';$('college').checked=false;
+ $('mat').value=cur.matricula||'';$('code').value=cur.codigo||'';$('college').checked=cur.motivo==='Conferida · Colégio';
  $('original').checked=!+cur.alinhou;$('original').disabled=!+cur.alinhou;
  for(const k of ['mat','code','college','retry','cancel','validate'])$(k).disabled=!editable();
- $('info').textContent='';picture();if(editable()){
+ $('info').textContent='';picture();painelDigitos();if(editable()){
   check();
   const folha=cur;
   setTimeout(()=>{
@@ -345,6 +389,17 @@ async function act(action){
  busy=true;document.body.classList.add('busy');$('review').inert=true;
  try{
   const args=fields();
+  if(action==='revisar'){
+   epoch++;
+   if($('release').disabled)return;
+   const anterior=cur;
+   if(cur.estado!=='PRONTA'||args.matricula!==cur.matricula||args.codigo!==cur.codigo||args.colegio!==Number(cur.motivo==='Conferida · Colégio')){
+    await api('revisar',args)
+   }
+   await openLot(lot,anterior);
+   say(all.some(f=>f.estado==='PENDENTE')?'Revisão salva. Próxima pendência.':'Nenhuma dúvida pendente neste momento. Confira as folhas prontas para liberação.');
+   return
+  }
   if(action==='liberar'){
    if($('release').disabled)return;
    const v=await check();if(!v)return;
@@ -355,7 +410,7 @@ async function act(action){
   say('Salvando…');const j=await api(action,args);
   say(j.protocolo?'Protocolo '+j.protocolo+' liberado para integração.':action==='reler'?'Folha devolvida ao OMR.':'Folha ignorada.');
   await openLot(lot,true)
- }catch(e){say(e.message,true)}finally{busy=false;document.body.classList.remove('busy');$('review').inert=false}
+ }catch(e){if(action==='revisar')$('info').textContent=e.message;say(e.message,true)}finally{busy=false;document.body.classList.remove('busy');$('review').inert=false}
 }
 $('filter').onchange=$('unit').oninput=list;$('reload').onclick=run(refresh);
 $('back').onclick=run(async()=>{if(document.fullscreenElement)await document.exitFullscreen();$('review').parentElement.prepend($('msg'));epoch++;seq++;lot=0;$('home').hidden=false;$('review').hidden=true;say();await refresh()});
