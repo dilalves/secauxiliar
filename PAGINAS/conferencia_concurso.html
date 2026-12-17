@@ -36,10 +36,53 @@ let inscritosCache=null;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(s,error=false){$('message').textContent=s;$('message').className='feedback '+(error?'error':'ok');}
 function showPlaceholders(opened=false){$('viewer-placeholder').classList.toggle('hidden',opened);$('image').classList.toggle('hidden',!opened);const hasZoom=opened&&!!$('zoom').getAttribute('src');$('zoom-placeholder').classList.toggle('hidden',hasZoom);$('zoom').classList.toggle('hidden',!hasZoom);}
+async function revisarVinculo(a,encerrado,endpoint,concurso,conferencia){
+ const doc=window.parent.document;
+ const box=doc.createElement('dialog');
+ box.style.cssText='width:min(940px,94vw);max-height:90vh;overflow:auto;border:0;border-radius:12px;padding:16px;color:#133961;font:14px Arial;box-shadow:0 8px 50px #001a4166';
+ box.innerHTML=`<div style="display:flex;align-items:center;gap:10px"><strong style="flex:1;font-size:17px">${conferencia?'Inscrição já pontuada · folha anterior':'Folha associada'}</strong><button type="button">−</button><button type="button">+</button><button type="button">Fechar</button></div>
+ <p></p><div style="height:48vh;overflow:auto;background:#eef3f8;text-align:center"><img alt="Carregando folha..." style="width:85%;max-width:none;height:auto"></div>
+ <section><p>Confira o nome manuscrito. Ao desassociar, a inscrição ficará sem nota e esta folha voltará à conferência.</p>
+ <label>Motivo obrigatório <input maxlength="500" placeholder="Mínimo de 10 caracteres" style="padding:8px;width:52%"></label>
+ <button type="button" disabled style="background:#98351c;color:white">Desassociar folha</button></section><p role="status"></p>`;
+ const [minus,plus,close,undo]=box.querySelectorAll('button');
+ for(const b of [minus,plus,close,undo])b.style.cssText+=';padding:8px 12px;border:1px solid #b5c7db;border-radius:5px;cursor:pointer';
+ const img=box.querySelector('img'),input=box.querySelector('input'),status=box.querySelector('[role=status]');
+ box.querySelector('p').textContent=a.candidato+' · Inscrição '+a.inscricao_banco+' · '+a.pontos+' pontos · Lote '+a.lote_id+' · '+a.upload_id+' · '+a.arquivo_original;
+ box.querySelector('section').hidden=!!encerrado;
+ let zoom=85,url='',saved=false;
+ minus.onclick=()=>img.style.width=(zoom=Math.max(35,zoom-25))+'%';
+ plus.onclick=()=>img.style.width=(zoom=Math.min(350,zoom+25))+'%';
+ close.onclick=()=>box.close();
+ box.oncancel=e=>{if(close.disabled)e.preventDefault()};
+ box.onkeydown=e=>{e.stopPropagation();if(e.key==='F2')e.preventDefault()};
+ const done=new Promise(resolve=>box.onclose=()=>{if(url)URL.revokeObjectURL(url);box.remove();resolve(saved)});
+ doc.body.append(box);box.showModal();
+ const post=fields=>fetch(endpoint,{method:'POST',credentials:'include',cache:'no-store',body:new URLSearchParams({leitura_id:a.leitura_id,IdConcurso:concurso,...fields})});
+ try{
+  const r=await post({acao:'imagem'});
+  if(!r.ok)throw Error('Imagem indisponível. Atualize a consulta.');
+  const blob=await r.blob();if(!box.open)return done;
+  img.src=url=URL.createObjectURL(blob);await img.decode();
+  undo.disabled=false;
+ }catch(e){status.textContent='Não foi possível abrir a imagem. Atualize a consulta.'}
+ undo.onclick=async()=>{
+  const motivo=input.value.trim();
+  if(motivo.length<10){status.textContent='Descreva o motivo com pelo menos 10 caracteres.';input.focus();return}
+  if(!confirm('Retirar '+a.pontos+' pontos de '+a.candidato+' ('+a.inscricao_banco+') e devolver a imagem '+a.upload_id+' à conferência?'))return;
+  close.disabled=undo.disabled=true;
+  try{
+   const r=await post({acao:'desassociar',confirmacao:'DESASSOCIAR',inscricao:a.inscricao_banco,inscricao_id:a.inscricao_id,upload_id:a.upload_id,pontos:a.pontos,motivo});
+   const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Atualize a consulta.');
+   saved=true;box.close();
+  }catch(e){status.textContent=e.message;close.disabled=undo.disabled=false}
+ };
+ return done;
+}
 async function api(acao,data={},method='POST'){
  const p=new URLSearchParams({acao,...data}),r=await fetch(API+(method==='GET'?'?'+p:''),{method,credentials:'include',cache:'no-store',headers:method==='POST'?{'Content-Type':'application/x-www-form-urlencoded'}:{},body:method==='POST'?p:undefined});
  const text=await r.text();let out;try{out=JSON.parse(text)}catch{throw Error('API não devolveu JSON (HTTP '+r.status+').')}
- if(!r.ok||!out.ok)throw Error(out.error||'Falha HTTP '+r.status);return out;
+ if(!r.ok||!out.ok)throw Object.assign(Error(out.error||'Falha HTTP '+r.status),{conflito:out.conflito});return out;
 }
 function stopRenew(){if(renew){clearInterval(renew);renew=null}}
 function cleanup(){stopRenew();if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl='';}$('image').removeAttribute('src');$('zoom').removeAttribute('src');$('marker').hidden=true;atual=null;etapas=[];pos=0;$('value').disabled=true;$('fields').innerHTML='';$('choices').innerHTML='';$('current').textContent='Selecione uma folha para começar.';$('reason').textContent='';$('ident-read').textContent='—';$('ident-edit').textContent='—';showPlaceholders(false);grupos=[];selecionados.clear();dirty=false;desenhar();renderResumo();}
@@ -107,7 +150,19 @@ function avancar(){
 async function salvar(auto=false){if(!atual||busy||atual.somente_consulta)return;if(dirty){msg('Execute a releitura da máscara ajustada antes de salvar.',true);return}if(String(atual.cod_prova)!==String(atual.cod_esperado).trim()){editar('prova_completa');msg('Código em conferência difere do esperado. Confira a folha.',true);return}const faltam=etapas.filter(x=>!x.resolvido);if(faltam.length){msg('Ainda faltam '+faltam.length+' campo(s). F2 navega; selecione a resposta para resolver.',true);pos=etapas.indexOf(faltam[0]);mostrar();return}
  if(!/^\d{7}$/.test(atual.inscricao)||!/^\d{5}$/.test(atual.cod_prova)){msg('Inscrição e código da prova precisam estar completos.',true);return}
  for(let i=1;i<=50;i++)if(!['','A','B','C','D','E'].includes(String(atual.respostas[String(i)]??''))){msg('Q'+i+' ainda não tem leitura válida.',true);return}
- busy=true;$('save').disabled=true;try{const d=await api('salvar',{leitura_id:atual.id,token:atual.token,inscricao:atual.inscricao,cod_prova:atual.cod_prova,respostas:JSON.stringify(atual.respostas),ajustes:grupos.length?JSON.stringify(geometria()):''});msg('Folha '+atual.upload_id+' concluída · '+d.pontos+' pontos. Abrindo a próxima.');cleanup();const f=await carregar();const next=f.find(x=>!x.trava_usuario&&!x.somente_consulta&&x.id);if(next){busy=false;await abrir(Number(next.id));}else msg('Todas as pendências disponíveis foram concluídas.');}catch(e){msg('Não foi possível salvar: '+e.message,true)}finally{busy=false;$('save').disabled=false}}
+ busy=true;$('save').disabled=true;try{const d=await api('salvar',{leitura_id:atual.id,token:atual.token,inscricao:atual.inscricao,cod_prova:atual.cod_prova,respostas:JSON.stringify(atual.respostas),ajustes:grupos.length?JSON.stringify(geometria()):''});msg('Folha '+atual.upload_id+' concluída · '+d.pontos+' pontos. Abrindo a próxima.');cleanup();const f=await carregar();const next=f.find(x=>!x.trava_usuario&&!x.somente_consulta&&x.id);if(next){busy=false;await abrir(Number(next.id));}else msg('Todas as pendências disponíveis foram concluídas.');}catch(e){msg('Não foi possível salvar: '+e.message,true);
+ if(e.conflito){
+  try{
+   const r=await fetch(LOT_API+'?acao=resumo&IdConcurso='+encodeURIComponent(contest),{credentials:'include',cache:'no-store'});
+   const j=await r.json();
+   const matches=j.arquivos.filter(a=>a.situacao==='ASSOCIADA'&&String(a.inscricao_banco)===String(atual.inscricao));
+   if(matches.length!==1)msg('Pontuação sem vínculo único. Solicite revisão administrativa.',true);
+   else if(await revisarVinculo(matches[0],j.encerrado,API,contest,true)){
+    inscritosCache=null;await carregar();
+    msg('Folha anterior devolvida. Confira a inscrição atual e pressione F2 para salvar.');
+   }
+  }catch(err){msg('Erro ao consultar o vínculo. '+err.message,true)}
+ }}finally{busy=false;$('save').disabled=false}}
 function closeLookup(){ $('lookup-shade').classList.add('hidden');$('lookup-search').value=''; }
 function renderLookup(){
  const q=$('lookup-search').value.trim().toLocaleLowerCase('pt-BR');const list=(inscritosCache||[]).filter(c=>String(c.NomeCand||'').toLocaleLowerCase('pt-BR').includes(q)||String(c.NumeroInscricao||'').includes(q)).slice(0,60);
@@ -223,11 +278,11 @@ async function reler(ids=grupos.map(g=>String(g.id))){
   const affected=e=>codes.includes(e.r?.campo)||(codes.includes('COD_PROVA')&&['codigo_prova','prova_completa'].includes(e.tipo))||(codes.some(c=>c.includes('INSCR'))&&['inscricao','inscricao_completa'].includes(e.tipo))||(e.tipo==='questao'&&grupos.some(g=>ids.includes(String(g.id))&&g.codigo.startsWith('RESP_')&&e.item>=Number(g.codigo.match(/\d+/)?.[0]||1)&&e.item<Number(g.codigo.match(/\d+/)?.[0]||1)+Number(g.linhas)));
   for(const g of grupos.filter(g=>ids.includes(String(g.id)))){
    if(g.codigo==='COD_PROVA')atual.cod_prova=String(l.versao??'');
-   else if(g.codigo.includes('INSCR'))atual.inscricao=String(l.inscricao??'');
+   else if(g.codigo.includes('INSCR'))atual.inscricao=atual.manual?'':String(l.inscricao??'');
    else if(g.codigo.startsWith('RESP_')){const start=Number(g.codigo.match(/\d+/)?.[0]||1);for(let q=start;q<start+Number(g.linhas);q++)atual.respostas[q]=String(l.respostas[q]??'');}
   }
   const anteriores=etapas.filter(e=>e.tipo!=='validacao'&&!affected(e));
-  const novas=(l.revisao||[]).filter(r=>codes.includes(r.campo));
+  const novas=(l.revisao||[]).filter(r=>codes.includes(r.campo)&&!(atual.manual&&r.tipo==='inscricao'));
   etapas=[...anteriores,...novas.map(r=>({tipo:r.tipo,item:Number(r.item||r.questao||0),r,resolvido:false}))];
   // Full-value validation catches a clean five-digit reading that belongs to another exam.
   if(String(atual.cod_prova)!==String(atual.cod_esperado).trim()&&!etapas.some(e=>e.tipo==='prova_completa'))etapas.unshift({tipo:'prova_completa',item:0,r:{},resolvido:false});
@@ -254,6 +309,7 @@ $('value').oninput=()=>{if(atual){escolhaPendente=null;const v=$('value').value;
 $('minus').onclick=()=>{scale=Math.max(.09,scale*.8);drawScale()};$('plus').onclick=()=>{scale=Math.min(1.5,scale*1.25);drawScale()};$('fit').onclick=ajustar;
 $('fullscreen').onclick=()=>{if(window.self!==window.top)window.open(location.href,'_blank','noopener');else{const root=document.documentElement;if(!document.fullscreenElement&&root.requestFullscreen)root.requestFullscreen();else if(document.exitFullscreen)document.exitFullscreen()}};
 window.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]'))return;
  if(e.key==='F2'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
   e.preventDefault();
   if(!atual||busy||atual.somente_consulta||!$('lookup-shade').classList.contains('hidden')||e.repeat)return;

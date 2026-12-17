@@ -2,7 +2,7 @@
 <style>:root{--azul:#10437f;--b:#dce5ef;--bg:#f5f8fd;--txt:#163351}*{box-sizing:border-box}body{font:13px 'Segoe UI',Arial,sans-serif;color:var(--txt);background:var(--bg);margin:0}.p{padding:12px}.painel{background:#fff;border:1px solid var(--b);border-radius:9px;padding:12px;margin-bottom:12px}.top,.linha{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h2{font-size:16px;margin:0 0 4px}h3{font-size:14px;margin:0 0 8px}.muted{color:#687c92;font-size:12px}.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}.num{background:#f1f5fa;padding:10px;border-radius:7px}.num strong{display:block;font-size:22px}.num small{color:#576e85}.btn{padding:8px 11px;border-radius:6px;border:0;background:var(--azul);color:white;cursor:pointer;font-weight:600;font:inherit}.btn.alt{background:#e8eef5;color:#184170}.btn:disabled{opacity:.48;cursor:not-allowed}table{border-collapse:collapse;width:100%;font-size:12px;min-width:740px}th{background:#e9f0f7;text-align:left;padding:8px 9px}td{padding:8px 9px;border-bottom:1px solid #e2e9f1;line-height:1.28}.wrap{overflow:auto}.ok{color:#157045;font-weight:700}.warn{color:#a15c0c;font-weight:700}.bad{color:#a51f32;font-weight:700}.notice{padding:10px;border-radius:6px;background:#f1f5fb;margin:9px 0}.alert{color:#a32632}.btn.small{font-size:12px;padding:5px 9px}.check{display:flex;gap:9px;align-items:flex-start;padding:10px 0}input[type=checkbox]{width:18px;height:18px}input[type=text]{padding:10px;border:1px solid #becfdd;border-radius:5px;width:100%;font:inherit}.status{min-height:18px;margin-top:8px}.hidden{display:none!important}@media(max-width:720px){.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}</style></head>
 <body><main class="p"><section class="painel"><div class="top"><div><h2>Controle e encerramento de lotes</h2><div class="muted" id="ident">Carregando concurso e unidade...</div></div><button class="btn alt" id="atualizar">Atualizar situação</button></div><div class="nums" id="nums"></div><div class="status" id="info" role="status"></div></section>
 <section class="painel"><div class="top"><h3>Lotes enviados</h3><button class="btn alt" id="processar-pendentes" type="button">Processar arquivos sem leitura</button></div><div class="notice muted" id="processo-status" role="status">Aguardando consulta dos lotes.</div><div class="wrap"><table><thead><tr><th>Lote</th><th>Envio</th><th>Imagens</th><th>Recebimento</th><th>Conferência</th></tr></thead><tbody id="lotes"><tr><td colspan="5">Carregando...</td></tr></tbody></table></div></section>
-<section class="painel"><div class="top"><h3>Auditoria de todas as imagens</h3><span class="muted">Folhas corrigidas permanecem na lista para consulta</span></div><div class="wrap"><table><thead><tr><th>Lote / seq.</th><th>Imagem</th><th>Inscrição</th><th>Candidato vinculado</th><th>Pontos</th><th>Resultado</th><th>Ação</th></tr></thead><tbody id="arquivos"><tr><td colspan="7">Carregando...</td></tr></tbody></table></div><div class="notice muted">Descarte: permitido somente para folha não validada, mediante justificativa. A imagem e a leitura original permanecem armazenadas para auditoria.</div></section>
+<section class="painel"><div class="top"><h3>Auditoria de todas as imagens</h3><input type="search" id="buscar-folha" aria-label="Buscar por inscrição ou nome" placeholder="Inscrição ou nome" style="width:280px;padding:9px;border:1px solid #bacce0;border-radius:6px"><span class="muted">Folhas corrigidas permanecem na lista para consulta</span></div><div class="wrap"><table><thead><tr><th>Lote / seq.</th><th>Imagem</th><th>Inscrição</th><th>Candidato vinculado</th><th>Pontos</th><th>Resultado</th><th>Ação</th></tr></thead><tbody id="arquivos"><tr><td colspan="7">Carregando...</td></tr></tbody></table></div><div class="notice muted">Descarte: permitido somente para folha não validada, mediante justificativa. A imagem e a leitura original permanecem armazenadas para auditoria.</div></section>
 <section class="painel"><h3>Encerramento da unidade</h3><div id="situacao" class="notice">Aguardando conferência das imagens.</div><div id="bloco-encerramento"><label class="check" id="bloco-assumir"><input type="checkbox" id="assumir"><span>Confirmo que todas as folhas desta unidade foram enviadas e conferidas e que não existem mais imagens a enviar para este concurso.</span></label><button class="btn" id="encerrar" disabled>Finalizar participação da unidade</button><div class="muted" id="texto-encerramento" style="margin-top:10px">Após finalizar, novos envios serão bloqueados. A reabertura exige intervenção administrativa. MD e DP só serão calculados depois do encerramento de todas as unidades.</div></div></section>
 <section class="painel" id="painel-unidades"><div class="top"><div><h3>Situação das unidades participantes</h3><div class="muted">A média e o desvio-padrão são calculados depois que todas as unidades concluírem.</div></div><span class="muted" id="unidades-contagem"></span></div><div id="unidades-situacao" class="notice" role="status">Consultando unidades participantes...</div><div class="wrap"><table style="min-width:420px"><thead><tr><th>Unidade</th><th>Nome</th><th>Situação</th></tr></thead><tbody id="unidades-pendentes"><tr><td colspan="3">Carregando...</td></tr></tbody></table></div></section></main>
 <script>
@@ -23,13 +23,72 @@ function mostrarUnidades(d){
  $('unidades-pendentes').innerHTML=faltam.map(u=>'<tr><td><strong>'+esc(u.codigo)+'</strong></td><td>'+esc(u.nome)+(u.concurso&&String(u.concurso)!==String(d.concurso)?' · Concurso '+esc(u.concurso):'')+'</td><td class="warn">Pendente</td></tr>').join('');
 }
 const textoNormal=$('assumir').nextElementSibling.textContent;
+async function revisarVinculo(a,encerrado,endpoint,concurso,conferencia){
+ const doc=window.parent.document;
+ const box=doc.createElement('dialog');
+ box.style.cssText='width:min(940px,94vw);max-height:90vh;overflow:auto;border:0;border-radius:12px;padding:16px;color:#133961;font:14px Arial;box-shadow:0 8px 50px #001a4166';
+ box.innerHTML=`<div style="display:flex;align-items:center;gap:10px"><strong style="flex:1;font-size:17px">${conferencia?'Inscrição já pontuada · folha anterior':'Folha associada'}</strong><button type="button">−</button><button type="button">+</button><button type="button">Fechar</button></div>
+ <p></p><div style="height:48vh;overflow:auto;background:#eef3f8;text-align:center"><img alt="Carregando folha..." style="width:85%;max-width:none;height:auto"></div>
+ <section><p>Confira o nome manuscrito. Ao desassociar, a inscrição ficará sem nota e esta folha voltará à conferência.</p>
+ <label>Motivo obrigatório <input maxlength="500" placeholder="Mínimo de 10 caracteres" style="padding:8px;width:52%"></label>
+ <button type="button" disabled style="background:#98351c;color:white">Desassociar folha</button></section><p role="status"></p>`;
+ const [minus,plus,close,undo]=box.querySelectorAll('button');
+ for(const b of [minus,plus,close,undo])b.style.cssText+=';padding:8px 12px;border:1px solid #b5c7db;border-radius:5px;cursor:pointer';
+ const img=box.querySelector('img'),input=box.querySelector('input'),status=box.querySelector('[role=status]');
+ box.querySelector('p').textContent=a.candidato+' · Inscrição '+a.inscricao_banco+' · '+a.pontos+' pontos · Lote '+a.lote_id+' · '+a.upload_id+' · '+a.arquivo_original;
+ box.querySelector('section').hidden=!!encerrado;
+ let zoom=85,url='',saved=false;
+ minus.onclick=()=>img.style.width=(zoom=Math.max(35,zoom-25))+'%';
+ plus.onclick=()=>img.style.width=(zoom=Math.min(350,zoom+25))+'%';
+ close.onclick=()=>box.close();
+ box.oncancel=e=>{if(close.disabled)e.preventDefault()};
+ box.onkeydown=e=>{e.stopPropagation();if(e.key==='F2')e.preventDefault()};
+ const done=new Promise(resolve=>box.onclose=()=>{if(url)URL.revokeObjectURL(url);box.remove();resolve(saved)});
+ doc.body.append(box);box.showModal();
+ const post=fields=>fetch(endpoint,{method:'POST',credentials:'include',cache:'no-store',body:new URLSearchParams({leitura_id:a.leitura_id,IdConcurso:concurso,...fields})});
+ try{
+  const r=await post({acao:'imagem'});
+  if(!r.ok)throw Error('Imagem indisponível. Atualize a consulta.');
+  const blob=await r.blob();if(!box.open)return done;
+  img.src=url=URL.createObjectURL(blob);await img.decode();
+  undo.disabled=false;
+ }catch(e){status.textContent='Não foi possível abrir a imagem. Atualize a consulta.'}
+ undo.onclick=async()=>{
+  const motivo=input.value.trim();
+  if(motivo.length<10){status.textContent='Descreva o motivo com pelo menos 10 caracteres.';input.focus();return}
+  if(!confirm('Retirar '+a.pontos+' pontos de '+a.candidato+' ('+a.inscricao_banco+') e devolver a imagem '+a.upload_id+' à conferência?'))return;
+  close.disabled=undo.disabled=true;
+  try{
+   const r=await post({acao:'desassociar',confirmacao:'DESASSOCIAR',inscricao:a.inscricao_banco,inscricao_id:a.inscricao_id,upload_id:a.upload_id,pontos:a.pontos,motivo});
+   const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Atualize a consulta.');
+   saved=true;box.close();
+  }catch(e){status.textContent=e.message;close.disabled=undo.disabled=false}
+ };
+ return done;
+}
+
+function listarFolhas(d){
+ const normal=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const filtro=normal($('buscar-folha').value.trim());
+ const lista=d.arquivos.filter(a=>[a.candidato,a.inscricao_banco,a.inscricao_lida].some(x=>normal(x).includes(filtro)));
+$('arquivos').innerHTML=lista.length?lista.map(a=>{let ok=a.situacao==='ASSOCIADA',desc=a.situacao==='DESCARTADA';let cl=ok?'ok':desc?'muted':a.situacao==='PENDENTE'?'warn':'bad';let ac=(!ok&&!desc&&!d.encerrado)?`<button class="btn alt small" data-desc="${a.upload_id}">Descartar</button>`:'—';if(ok&&!d.encerrado)ac=`<button class="btn alt small" data-ver="${Number(a.leitura_id)}">Desassociar</button>`;
+return `<tr><td>${td(a.lote_id)} / ${td(a.sequencia)}</td><td>${td(a.upload_id)} · ${ok?`<button data-ver="${Number(a.leitura_id)}" style="color:#105da1;background:none;border:0;text-decoration:underline;cursor:pointer">${td(a.arquivo_original)}</button>`:td(a.arquivo_original)}</td><td>${td(a.inscricao_lida)}</td><td>${td(a.candidato)}${a.inscricao_banco?' · '+esc(a.inscricao_banco):''}</td><td>${a.pontos===null?'—':a.pontos}</td><td><span class="${cl}">${td(!a.leitura_id&&!a.descarte_id?'AGUARDANDO OMR':a.situacao)}</span></td><td>${ac}</td></tr>`}).join(''):'<tr><td colspan="7">Nenhuma imagem encontrada.</td></tr>';
+}
+$('buscar-folha').oninput=()=>{if(data)listarFolhas(data)};
+$('arquivos').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-ver]');if(!b)return;
+ const a=data.arquivos.find(x=>String(x.leitura_id)===b.dataset.ver);
+ if(a&&await revisarVinculo(a,data.encerrado,BASE+'conc_conferencia_api.php',C,false)){
+  $('buscar-folha').value='';await carregar();
+ }
+});
 function desenhar(d){
  const zero=d.sem_presentes===true&&!d.encerrado;
  if(zero)d.pode_encerrar=true;
  $('assumir').nextElementSibling.textContent=zero?'Confirmo que nenhum candidato compareceu nesta unidade e que não há folhas a enviar.':textoNormal;
  data=d;mostrarUnidades(d);$('ident').textContent=`Concurso ${d.concurso} · Unidade ${d.unidade}`;let s=d.resumo;let k=[['Imagens recebidas',s.recebidas],['Associadas',s.associadas],['Descartadas',s.descartadas],['Pendentes',s.pendentes],['Presentes distintos',s.presentes]];$('nums').innerHTML=k.map(x=>`<div class="num"><small>${esc(x[0])}</small><strong>${x[1]}</strong></div>`).join('');
 $('lotes').innerHTML=d.lotes.length?d.lotes.map(l=>{let a=d.arquivos.filter(x=>String(x.lote_id)===String(l.id));return `<tr><td><b>${td(l.id)}</b></td><td>${td(l.criado_em)}</td><td>${a.length}</td><td>${td(l.status)}</td><td>${a.filter(x=>x.situacao==='ASSOCIADA'||x.situacao==='DESCARTADA').length} de ${a.length} resolvidas · ${a.filter(x=>!x.leitura_id&&!x.descarte_id).length} sem leitura</td></tr>`}).join(''):'<tr><td colspan="5">Nenhum lote enviado.</td></tr>';
-$('arquivos').innerHTML=d.arquivos.length?d.arquivos.map(a=>{let ok=a.situacao==='ASSOCIADA',desc=a.situacao==='DESCARTADA';let cl=ok?'ok':desc?'muted':a.situacao==='PENDENTE'?'warn':'bad';let ac=(!ok&&!desc&&!d.encerrado)?`<button class="btn alt small" data-desc="${a.upload_id}">Descartar</button>`:'—';return `<tr><td>${td(a.lote_id)} / ${td(a.sequencia)}</td><td>${td(a.upload_id)} · ${td(a.arquivo_original)}</td><td>${td(a.inscricao_lida)}</td><td>${td(a.candidato)}${a.inscricao_banco?' · '+esc(a.inscricao_banco):''}</td><td>${a.pontos===null?'—':a.pontos}</td><td><span class="${cl}">${td(!a.leitura_id&&!a.descarte_id?'AGUARDANDO OMR':a.situacao)}</span></td><td>${ac}</td></tr>`}).join(''):'<tr><td colspan="7">Nenhuma imagem recebida.</td></tr>';
+listarFolhas(d);
 $('processo-status').textContent=d.arquivos.filter(x=>x.leitura_id==null&&x.descarte_id==null).length+' imagem(ns) sem leitura OMR. As folhas recebidas entram automaticamente na fila enquanto o painel estiver aberto.';
 $('situacao').innerHTML=zero?'<span class="warn">Nenhuma folha recebida. Confirme se houve 0 presentes antes de encerrar.</span>':d.encerrado?'<span class="ok">Unidade concluída. Não é possível enviar mais folhas.</span>':d.pode_encerrar?'<span class="ok">Todas as imagens foram resolvidas. A unidade pode confirmar o encerramento.</span>':`<span class="warn">Ainda não é possível finalizar: ${s.pendentes} pendências e ${s.inconsistentes} inconsistência(s). Verifique também lotes ainda abertos ou parciais.</span>`;
 $('encerrar').disabled=true;toggleConcluded(!!d.encerrado);
