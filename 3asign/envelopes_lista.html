@@ -265,6 +265,49 @@
       white-space:nowrap;      /* impede quebra dentro do texto */
     }
 
+    /* Atalho de links de assinatura na listagem */
+    .actions .btn-link.copy-link{color:#15803d;}
+    .actions.com-links{flex-wrap:wrap;}
+    .copy-dialog{
+      border:0;
+      border-radius:12px;
+      padding:18px;
+      width:min(560px,calc(100% - 24px));
+      max-height:85vh;
+      overflow:auto;
+      color:#0f172a;
+      box-shadow:0 20px 45px rgba(15,23,42,.3);
+    }
+    .copy-dialog::backdrop{background:rgba(15,23,42,.45);}
+    .copy-dialog h2{font-size:1.1rem;margin:0 0 6px;}
+    .copy-dialog p{font-size:.85rem;color:var(--muted);margin:0 0 12px;}
+    .copy-dest{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:12px 0;
+      border-bottom:1px solid #e5e7eb;
+    }
+    .copy-dest > div{min-width:0;overflow-wrap:anywhere;}
+    .copy-dest strong{display:block;font-size:.9rem;}
+    .copy-dest small{display:block;color:var(--muted);font-size:.8rem;}
+    .copy-dest .btn-primary{white-space:nowrap;flex-shrink:0;}
+    .copy-dialog-footer{display:flex;justify-content:flex-end;margin-top:16px;}
+    .copy-close{
+      border:0;border-radius:999px;background:#e5e7eb;color:#111827;
+      padding:7px 14px;font-size:.85rem;cursor:pointer;
+    }
+    #copyFeedback{font-size:.82rem;margin-top:10px;color:#166534;}
+    #copyFeedback.erro{color:#b91c1c;}
+    #copyToast{
+      position:fixed;bottom:20px;right:20px;z-index:1000;
+      max-width:calc(100% - 40px);border-radius:9px;padding:12px 16px;
+      background:#166534;color:#fff;font-size:.85rem;
+      box-shadow:0 4px 15px rgba(15,23,42,.2);
+    }
+    .copy-manual{width:100%;margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;}
+
     .empty-state{
       padding:24px 20px;
       text-align:center;
@@ -373,6 +416,17 @@
     </table>
   </div>
 </main>
+
+<dialog id="modalCopiarLinks" class="copy-dialog" aria-labelledby="copyTitulo">
+  <h2 id="copyTitulo">Links para assinatura</h2>
+  <p id="copyEnvelope"></p>
+  <div id="copyDestinatarios" aria-live="polite"></div>
+  <div id="copyFeedback" role="status"></div>
+  <div class="copy-dialog-footer">
+    <button type="button" id="btnFecharLinks" class="copy-close">Fechar</button>
+  </div>
+</dialog>
+<div id="copyToast" role="status" hidden></div>
 
 <script>
   const API_BASE = 'https://apisec.secauxiliar.com.br/digisign';
@@ -565,6 +619,18 @@
       `;
 
 
+      // Atalho de cópia: não envia e-mail e não altera o envelope.
+      if (env.status === 'draft' || env.status === 'sent') {
+        const btnCopy = document.createElement('button');
+        btnCopy.type = 'button';
+        btnCopy.className = 'btn-link copy-link';
+        btnCopy.dataset.id = env.id;
+        btnCopy.dataset.acao = 'copiar';
+        btnCopy.textContent = 'Copiar link';
+        divActions.classList.add('com-links');
+        divActions.appendChild(btnCopy);
+      }
+
       tdAcoes.appendChild(divActions);
 
 
@@ -691,7 +757,157 @@
     }
   }
 
-  // ações (detalhes / enviar)
+  // --- Copiar links: consulta a mesma API usada na tela de detalhes ---
+  const modalCopiarLinks = document.getElementById('modalCopiarLinks');
+  const copyDestinatarios = document.getElementById('copyDestinatarios');
+  const copyEnvelope = document.getElementById('copyEnvelope');
+  const copyFeedback = document.getElementById('copyFeedback');
+  const copyToast = document.getElementById('copyToast');
+  let consultaLinks = 0;
+  let timerCopyToast;
+
+  document.getElementById('btnFecharLinks').addEventListener('click', () => modalCopiarLinks.close());
+  modalCopiarLinks.addEventListener('close', () => {
+    consultaLinks++;
+    copyDestinatarios.replaceChildren();
+    copyFeedback.textContent = '';
+    copyEnvelope.textContent = '';
+  });
+
+  function statusDestinatarioLink(status) {
+    switch (status) {
+      case 'pending': return 'Pendente';
+      case 'sent': return 'Enviado';
+      case 'signed': return 'Assinado';
+      case 'declined': return 'Cancelado';
+      default: return status || 'Status não informado';
+    }
+  }
+
+  function podeCopiarLink(d) {
+    return (d.status === 'pending' || d.status === 'sent') &&
+      typeof d.link_assinatura === 'string' && d.link_assinatura.trim() !== '';
+  }
+
+  function mostrarToastCopia() {
+    clearTimeout(timerCopyToast);
+    copyToast.textContent = 'Link copiado para a área de transferência.';
+    copyToast.hidden = false;
+    timerCopyToast = setTimeout(() => { copyToast.hidden = true; }, 3000);
+  }
+
+  async function copiarLinkDestinatario(d) {
+    const consulta = consultaLinks;
+    // Mesmo formato de texto copiado nos detalhes, pronto para o WhatsApp.
+    const texto = `${d.nome} - ${d.link_assinatura}`;
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard indisponível');
+      await navigator.clipboard.writeText(texto);
+      return true;
+    } catch (_) {
+      if (consulta !== consultaLinks || !modalCopiarLinks.open) return false;
+      // Alternativa para navegadores que bloqueiam a área de transferência.
+      const manual = document.createElement('textarea');
+      manual.className = 'copy-manual';
+      manual.readOnly = true;
+      manual.value = texto;
+      copyFeedback.className = 'erro';
+      copyFeedback.textContent = 'Não foi possível copiar automaticamente. Selecione e copie o texto abaixo:';
+      copyFeedback.appendChild(manual);
+      manual.focus();
+      manual.select();
+      return false;
+    }
+  }
+
+  function renderizarDestinatariosLinks(dests) {
+    copyDestinatarios.replaceChildren();
+    if (!dests.length) {
+      copyDestinatarios.textContent = 'Nenhum destinatário cadastrado.';
+      return;
+    }
+    dests.forEach(d => {
+      const linha = document.createElement('div');
+      linha.className = 'copy-dest';
+      const dados = document.createElement('div');
+      const nome = document.createElement('strong');
+      nome.textContent = d.nome || 'Destinatário';
+      const email = document.createElement('small');
+      email.textContent = d.email || '';
+      const status = document.createElement('small');
+      status.textContent = statusDestinatarioLink(d.status);
+      dados.append(nome, email, status);
+      linha.appendChild(dados);
+
+      if (podeCopiarLink(d)) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-primary';
+        btn.textContent = 'Copiar link';
+        btn.addEventListener('click', async () => {
+          const consulta = consultaLinks;
+          const copiado = await copiarLinkDestinatario(d);
+          if (!modalCopiarLinks.open || consulta !== consultaLinks) return;
+          if (copiado) {
+            btn.textContent = 'Copiado!';
+            copyFeedback.className = '';
+            copyFeedback.textContent = 'Link copiado.';
+            mostrarToastCopia();
+          }
+        });
+        linha.appendChild(btn);
+      } else if (d.status === 'pending' || d.status === 'sent') {
+        const indisponivel = document.createElement('small');
+        indisponivel.textContent = 'Link indisponível';
+        linha.appendChild(indisponivel);
+      }
+      copyDestinatarios.appendChild(linha);
+    });
+  }
+
+  async function abrirLinksEnvelope(id) {
+    const consulta = ++consultaLinks;
+    const envLista = envelopes.find(e => String(e.id) === String(id));
+    copyEnvelope.textContent = envLista?.titulo || '';
+    copyFeedback.className = '';
+    copyFeedback.textContent = '';
+    copyDestinatarios.textContent = 'Carregando destinatários...';
+    if (!modalCopiarLinks.open) modalCopiarLinks.showModal();
+
+    try {
+      const data = await apiFetchJson(`${API_BASE}/envelope_details.php?id=${encodeURIComponent(id)}`, {
+        method: 'GET'
+      });
+      if (consulta !== consultaLinks || !modalCopiarLinks.open) return;
+      if (!data || !data.ok || !data.envelope || !Array.isArray(data.destinatarios)) {
+        copyDestinatarios.textContent = 'Não foi possível carregar os links. Tente novamente.';
+        return;
+      }
+
+      // Confere o status atual, não apenas o status da listagem.
+      if (data.envelope.status !== 'draft' && data.envelope.status !== 'sent') {
+        copyDestinatarios.textContent = 'Este envelope não está disponível para assinatura.';
+        return;
+      }
+      const dests = data.destinatarios;
+      renderizarDestinatariosLinks(dests);
+
+      // Com um único destinatário, tenta copiar imediatamente.
+      if (dests.length === 1 && podeCopiarLink(dests[0])) {
+        const copiado = await copiarLinkDestinatario(dests[0]);
+        if (consulta !== consultaLinks || !modalCopiarLinks.open) return;
+        if (copiado) {
+          modalCopiarLinks.close();
+          mostrarToastCopia();
+        }
+      }
+    } catch (e) {
+      if (consulta !== consultaLinks || !modalCopiarLinks.open) return;
+      copyDestinatarios.textContent = 'Erro de conexão ao consultar os links. Tente novamente.';
+    }
+  }
+
+  // ações (detalhes / enviar / cancelar / copiar)
     tbody.addEventListener('click', (ev) => {
     const btn = ev.target.closest('.btn-link');
     if (!btn) return;
@@ -704,6 +920,8 @@
       enviarEnvelope(id);
     } else if (acao === 'cancelar') {
       cancelarEnvelope(id);
+    } else if (acao === 'copiar') {
+      abrirLinksEnvelope(id);
     }
   });
 
