@@ -226,33 +226,58 @@
       color:#6b7280;
       margin-bottom:6px;
     }
-    .freq-chips{
+    .freq-actions{
       display:flex;
       flex-wrap:wrap;
-      gap:6px;
+      justify-content:space-between;
+      gap:8px;
+      align-items:center;
     }
-    .chip-freq{
-      border-radius:999px;
-      border:1px solid #d1d5db;
-      background:#f9fafb;
-      padding:4px 10px;
-      font-size:.8rem;
-      cursor:pointer;
+    #modalSelecionarContatos{padding:12px;}
+    .modal-seletor{
+      max-width:620px;
       display:flex;
       flex-direction:column;
-      align-items:flex-start;
+      max-height:85vh;
+      max-height:85dvh;
+      overflow:hidden;
     }
-    .chip-freq strong{
-      font-size:.8rem;
-      line-height:1.1;
+    .modal-seletor h2{margin:4px 0 8px;}
+    .modal-seletor p{font-size:.8rem;color:var(--muted);margin:0 0 12px;}
+    .contatos-selecao-lista{
+      min-height:0;
+      overflow-y:auto;
+      overscroll-behavior:contain;
+      border:1px solid #e5e7eb;
+      border-radius:8px;
     }
-    .chip-freq span{
-      font-size:.72rem;
-      color:#6b7280;
+    .contato-opcao{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:10px;
+      margin:0;
+      border-bottom:1px solid #e5e7eb;
+      cursor:pointer;
     }
-    .chip-freq:hover{
-      background:#e5e7eb;
+    .contato-opcao:last-child{border-bottom:0;}
+    .contato-opcao:hover{background:#f3f4f6;}
+    .contato-opcao.selecionado{background:#eff6ff;}
+    .contato-opcao input{flex-shrink:0;}
+    .contato-opcao span{min-width:0;overflow-wrap:anywhere;}
+    .contato-opcao strong{display:block;color:#111827;}
+    .contato-opcao small{display:block;color:var(--muted);}
+    .contatos-selecao-status{padding:12px;color:var(--muted);font-size:.85rem;}
+    .seletor-acoes{
+      display:flex;
+      align-items:center;
+      justify-content:flex-end;
+      flex-wrap:wrap;
+      gap:8px;
+      margin-top:12px;
     }
+    #contatosSelecionadosCount{font-size:.8rem;color:var(--muted);margin-right:auto;}
+    #btnAdicionarContatos:disabled{opacity:.5;cursor:not-allowed;}
 
     .save-label{
       font-size:.75rem;
@@ -292,12 +317,6 @@
       padding:4px 6px;
       border-bottom:1px solid #e5e7eb;
     }
-
-   .chip-freq.selected{
-      background:#dcfce7;
-      border-color:#22c55e;
-      box-shadow:0 0 0 1px rgba(34,197,94,.4);
-    } 
 
     @media (max-width:800px){
       .grid{grid-template-columns:1fr;}
@@ -400,16 +419,12 @@
       <!-- botão de adicionar (apenas UM) -->
       <button type="button" class="btn small secondary" id="btnAddDest">+ Adicionar destinatário</button>
       <div class="freq-box">
-        <div class="freq-title">Destinatários frequentes</div>
-        <div class="freq-help">
-          Clique em um contato para adicioná-lo à lista acima.
-        </div>
-
-        <!-- aqui só os chips -->
-        <div id="freqChips" class="freq-chips"></div>
-
-        <!-- aqui o botão, fora do freqChips -->
-        <div style="margin-top:8px; text-align:right;">
+        <div class="freq-title">Contatos salvos</div>
+        <div class="freq-help">Selecione os contatos que deverão assinar este envelope.</div>
+        <div class="freq-actions">
+          <button type="button" class="btn small" id="btnSelecionarContatos">
+            Selecionar contatos
+          </button>
           <button type="button" class="btn small secondary" id="btnGerenciarContatos">
             Gerenciar contatos
           </button>
@@ -424,6 +439,21 @@
   </div>
 
   <div class="msg" id="mensagem"></div>
+
+<div id="modalSelecionarContatos" class="modal-backdrop" style="display:none;">
+  <div class="modal modal-seletor" role="dialog" aria-modal="true" aria-labelledby="tituloSelecionarContatos">
+    <h2 id="tituloSelecionarContatos">Selecionar contatos</h2>
+    <p>Escolha um ou mais contatos salvos para adicionar aos destinatários.</p>
+    <label for="buscaContatos">Pesquisar por nome ou e-mail</label>
+    <input type="text" id="buscaContatos" placeholder="Digite para pesquisar..." autocomplete="off">
+    <div id="listaSelecionarContatos" class="contatos-selecao-lista" aria-busy="false"></div>
+    <div class="seletor-acoes">
+      <span id="contatosSelecionadosCount" aria-live="polite">0 selecionados</span>
+      <button type="button" class="btn small secondary" id="btnFecharSeletor">Cancelar</button>
+      <button type="button" class="btn small" id="btnAdicionarContatos" disabled>Adicionar selecionados</button>
+    </div>
+  </div>
+</div>
 
 <div id="modalContatos" class="modal-backdrop" style="display:none;">
   <div class="modal">
@@ -513,70 +543,158 @@ function addDestinatarioRow(nome = '', email = '', ordem = '') {
 
 
 
-async function carregarDestinatariosFrequentes(){
-  const token = getToken();
-  const box = document.getElementById('freqChips');
-  if (!box) return;
+// --- seletor de contatos salvos (carrega somente quando aberto) ---
+const modalSelecionarContatos = document.getElementById('modalSelecionarContatos');
+const btnSelecionarContatos = document.getElementById('btnSelecionarContatos');
+const buscaContatos = document.getElementById('buscaContatos');
+const listaSelecionarContatos = document.getElementById('listaSelecionarContatos');
+const btnAdicionarContatos = document.getElementById('btnAdicionarContatos');
+const contatosSelecionadosCount = document.getElementById('contatosSelecionadosCount');
 
-  box.innerHTML = '<span style="font-size:.78rem;color:#6b7280;">Carregando...</span>';
+let contatosDisponiveis = [];
+const contatosSelecionados = new Set();
+let consultaContatos = 0;
+
+function normalizarBusca(valor) {
+  return String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function atualizarContagemContatos() {
+  const total = contatosSelecionados.size;
+  contatosSelecionadosCount.textContent = total + (total === 1 ? ' selecionado' : ' selecionados');
+  btnAdicionarContatos.disabled = total === 0;
+}
+
+function statusSeletorContatos(texto) {
+  const aviso = document.createElement('div');
+  aviso.className = 'contatos-selecao-status';
+  aviso.textContent = texto;
+  listaSelecionarContatos.replaceChildren(aviso);
+}
+
+function renderizarSeletorContatos() {
+  const busca = normalizarBusca(buscaContatos.value);
+  const filtrados = contatosDisponiveis.filter(r =>
+    normalizarBusca(r.nome).includes(busca) || normalizarBusca(r.email).includes(busca)
+  );
+
+  listaSelecionarContatos.replaceChildren();
+  if (!filtrados.length) {
+    statusSeletorContatos(contatosDisponiveis.length
+      ? 'Nenhum contato encontrado.'
+      : 'Nenhum contato salvo.');
+    return;
+  }
+
+  const fragmento = document.createDocumentFragment();
+  filtrados.forEach(r => {
+    const id = String(r.id);
+    const linha = document.createElement('label');
+    linha.className = 'contato-opcao';
+
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = contatosSelecionados.has(id);
+    linha.classList.toggle('selecionado', check.checked);
+
+    const dados = document.createElement('span');
+    const nome = document.createElement('strong');
+    const email = document.createElement('small');
+    nome.textContent = r.nome;
+    email.textContent = r.email;
+    dados.append(nome, email);
+    linha.append(check, dados);
+
+    check.addEventListener('change', () => {
+      if (check.checked) contatosSelecionados.add(id);
+      else contatosSelecionados.delete(id);
+      linha.classList.toggle('selecionado', check.checked);
+      atualizarContagemContatos();
+    });
+    fragmento.appendChild(linha);
+  });
+  listaSelecionarContatos.appendChild(fragmento);
+}
+
+async function abrirSeletorContatos() {
+  const consulta = ++consultaContatos;
+  contatosDisponiveis = [];
+  contatosSelecionados.clear();
+  buscaContatos.value = '';
+  buscaContatos.disabled = true;
+  atualizarContagemContatos();
+  modalSelecionarContatos.style.display = 'flex';
+  document.getElementById('btnFecharSeletor').focus();
+  listaSelecionarContatos.setAttribute('aria-busy', 'true');
+  statusSeletorContatos('Carregando contatos...');
 
   try {
     const res = await fetch(API_BASE + '/dest_frequent_list.php', {
-      headers: { 'Authorization': 'Bearer ' + token }
+      headers: { 'Authorization': 'Bearer ' + getToken() }
     });
     const data = await res.json();
-
-    if (!data.ok || !data.rows || !data.rows.length) {
-      box.innerHTML = '<span style="font-size:.78rem;color:#9ca3af;">Nenhum destinatário frequente cadastrado ainda.</span>';
-      return;
+    if (consulta !== consultaContatos) return;
+    if (!res.ok || !data.ok || !Array.isArray(data.rows)) {
+      throw new Error('Erro ao carregar contatos.');
     }
 
-    box.innerHTML = '';
-    data.rows.forEach(r => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'chip-freq';
-    btn.dataset.id = r.id;
-    btn.innerHTML = `
-      <strong>${r.nome}</strong>
-      <span>${r.email}</span>
-    `;
-
-    btn.addEventListener('click', () => {
-      // 1) aplica o verdinho no chip selecionado
-      document.querySelectorAll('.chip-freq.selected')
-        .forEach(ch => ch.classList.remove('selected'));
-      btn.classList.add('selected');
-
-      // 2) procura primeira linha totalmente vazia
-      let alvo = Array.from(destBody.querySelectorAll('tr')).find(tr => {
-        const n = tr.querySelector('.dest-nome')?.value.trim() || '';
-        const e = tr.querySelector('.dest-email')?.value.trim() || '';
-        return n === '' && e === '';
-      });
-
-      // 3) se não tiver, cria nova
-      if (!alvo) {
-        const qtd = destBody.querySelectorAll('tr').length;
-        alvo = addDestinatarioRow('', '', qtd + 1);
-      }
-
-      // 4) preenche a linha
-      alvo.querySelector('.dest-nome').value  = r.nome;
-      alvo.querySelector('.dest-email').value = r.email;
-    });
-
-    box.appendChild(btn);
-  });
-
-
+    contatosDisponiveis = data.rows.slice().sort((a, b) =>
+      String(a.nome ?? '').localeCompare(String(b.nome ?? ''), 'pt-BR', { sensitivity:'base' })
+    );
+    renderizarSeletorContatos();
+    buscaContatos.disabled = false;
+    buscaContatos.focus();
   } catch (e) {
+    if (consulta !== consultaContatos) return;
     console.error(e);
-    box.innerHTML = '<span style="font-size:.78rem;color:#b91c1c;">Erro ao carregar destinatários frequentes.</span>';
+    statusSeletorContatos('Erro ao carregar contatos. Feche e tente novamente.');
+  } finally {
+    if (consulta === consultaContatos) listaSelecionarContatos.setAttribute('aria-busy', 'false');
   }
 }
 
-        
+function fecharSeletorContatos() {
+  ++consultaContatos; // descarta respostas de uma abertura anterior
+  modalSelecionarContatos.style.display = 'none';
+  listaSelecionarContatos.setAttribute('aria-busy', 'false');
+  btnSelecionarContatos.focus();
+}
+
+btnSelecionarContatos.addEventListener('click', abrirSeletorContatos);
+document.getElementById('btnFecharSeletor').addEventListener('click', fecharSeletorContatos);
+buscaContatos.addEventListener('input', renderizarSeletorContatos);
+modalSelecionarContatos.addEventListener('click', e => {
+  if (e.target === modalSelecionarContatos) fecharSeletorContatos();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && modalSelecionarContatos.style.display === 'flex') {
+    fecharSeletorContatos();
+  }
+});
+
+btnAdicionarContatos.addEventListener('click', () => {
+  // Mantém a ordem de seleção e reaproveita linhas totalmente vazias.
+  for (const id of contatosSelecionados) {
+    const r = contatosDisponiveis.find(c => String(c.id) === id);
+    if (!r) continue;
+
+    let alvo = Array.from(destBody.querySelectorAll('tr')).find(tr => {
+      const n = tr.querySelector('.dest-nome').value.trim();
+      const e = tr.querySelector('.dest-email').value.trim();
+      return n === '' && e === '';
+    });
+
+    if (!alvo) {
+      const qtd = destBody.querySelectorAll('tr').length;
+      alvo = addDestinatarioRow('', '', qtd + 1);
+    }
+
+    alvo.querySelector('.dest-nome').value = r.nome;
+    alvo.querySelector('.dest-email').value = r.email;
+  }
+  fecharSeletorContatos();
+});
+
   // começa com uma linha
   addDestinatarioRow('', '', 1);
 
@@ -584,9 +702,6 @@ async function carregarDestinatariosFrequentes(){
     const qtd = destBody.querySelectorAll('tr').length;
     addDestinatarioRow('', '', qtd + 1);
   });
-
-  // carrega contatos frequentes na abertura
-  carregarDestinatariosFrequentes();
 
   // --- envio do formulário ---
   const btnCriar = document.getElementById('btnCriar');
@@ -786,8 +901,7 @@ async function salvarContato(id, tr) {
       body: JSON.stringify({ id: parseInt(id,10), nome, email })
     });
 
-    // recarrega chips e lista do modal
-    carregarDestinatariosFrequentes();
+    // recarrega lista do modal; o seletor consulta novamente ao abrir
     carregarContatosModal();
 
   } catch (e) {
@@ -809,7 +923,6 @@ async function excluirContato(id) {
       body: JSON.stringify({ id: parseInt(id,10) })
     });
 
-    carregarDestinatariosFrequentes();
     carregarContatosModal();
   } catch (e) {
     console.error(e);
