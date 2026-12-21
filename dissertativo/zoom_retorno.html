@@ -1,0 +1,17 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zoom | Central do Plantonista</title>
+<style>body{background:#eef2f7;color:#123e70;font:17px/1.5 Arial}main{max-width:520px;margin:12vh auto;background:white;padding:28px;border-radius:14px;border-top:6px solid #123e70}a{color:#124d8c}</style>
+<main><b>OBJETIVO &nbsp; / &nbsp; Central do Plantonista</b><h1>Minha conta Zoom</h1><p role="status">Verificando autorização…</p><a href="./painel.html">Voltar ao painel</a></main>
+<script>
+(async()=>{
+ const q=new URLSearchParams(location.search), p=document.querySelector('p'), a=document.querySelector('a');
+ history.replaceState(null,'',location.pathname);
+ if(!q.get('code')||!q.get('state')){p.textContent='Autorização cancelada ou incompleta.';return}
+ try{
+ const r=await fetch('https://apisec.secauxiliar.com.br/dissertativo/orientacao_zoom.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'retorno',code:q.get('code'),state:q.get('state')})});
+ if(r.status===401){p.textContent='Sessão expirada. Entre novamente e repita a conexão.';a.href='./index.html';return}
+ const d=await r.json();
+ p.textContent=d.ok&&d.email?'Conta vinculada ao seu login do SEC • '+d.email:d.erro||'Acesso não habilitado para este login.';
+ }catch{p.textContent='Não foi possível confirmar. Confira o vínculo no painel antes de repetir.'}
+})();
+</script></html>
