@@ -68,7 +68,7 @@ document.querySelectorAll('.metric').forEach(b=>b.onclick=()=>{$('status').value
 let state=null,openToken=0;
 const canvas=$('drawCanvas'), ctx=canvas.getContext('2d');
 function editable(){return state?.row.status==='RECEBIDO';}
-function dirty(){return editable()&&(state.marks.size>0||$('notes').value!==(state.row.observacao||''));}
+function dirty(){return editable()&&(state.angles.size||state.marks.size>0||$('notes').value!==(state.row.observacao||''));}
 function invalidate(){if(state)state.cached=null;}
 function updateControls(){
   if(!state)return;
@@ -78,7 +78,7 @@ function updateControls(){
   });
   $('undo').disabled=busy||!editable()||!(state.history.get(state.page)?.length);
   $('prevPage').disabled=busy||state.page<=1;$('nextPage').disabled=busy||!state.pdf||state.page>=state.pdf.numPages;
-  for(const id of ['fit','fitWidth','zoomIn','zoomOut','download'])$(id).disabled=busy;
+  for(const id of ['left90','right90','fit','fitWidth','zoomIn','zoomOut','download'])$(id).disabled=busy;
   $('finalize').disabled=busy||!editable();$('finalize').hidden=!editable();
   $('notes').disabled=state.busy||!editable();$('closeViewer').disabled=state.busy;
   $('pageLabel').textContent=state.pdf?'Página '+state.page+' de '+state.pdf.numPages:'—';
@@ -88,11 +88,11 @@ function updateControls(){
 async function openRow(row){
   if(state)return;
   const token=++openToken;
-  state={row,page:1,pdf:null,raw:null,baseHash:'',marks:new Map(),history:new Map(),tool:row.status==='RECEBIDO'?'pen':'hand',scale:0,fit:'page',busy:false,rendering:false,drag:null,cached:null};
+  state={row,page:1,pdf:null,raw:null,baseHash:'',angles:new Map(),marks:new Map(),history:new Map(),tool:row.status==='RECEBIDO'?'pen':'hand',scale:0,fit:'page',busy:false,rendering:false,drag:null,cached:null};
   $('lista').hidden=true;$('viewer').hidden=false;$('paper').hidden=true;$('loadingPdf').hidden=false;$('loadingPdf').textContent='Abrindo PDF…';
   $('vtitle').textContent='Unidade '+row.unidade+' · '+(labels[row.status]||row.status);
   $('vfile').textContent=row.nome_arquivo+' · '+fmt(row.data_arquivo||row.data_importacao);
-  $('notes').value=row.observacao||'';$('editHint').textContent=editable()?'As marcações serão gravadas no mesmo PDF ao finalizar.':'Documento somente para consulta.';
+  $('notes').value=row.observacao||'';$('editHint').textContent=editable()?'A rotação e as marcações serão gravadas no mesmo PDF ao finalizar.':'Somente consulta. O giro é temporário.';
   msg('viewerMsg');updateControls();
   try {
     const r=await request('pagamentos_pdf.php?id='+encodeURIComponent(row.id));
@@ -115,13 +115,14 @@ async function renderPage(){
   s.rendering=true;updateControls();
   try{
     const page=await s.pdf.getPage(s.page);
-    const base=page.getViewport({scale:1});
+    const rotation=(page.rotate+(s.angles.get(s.page)||0))%360;
+    const base=page.getViewport({scale:1,rotation});
     if(s.fit||!s.scale){
       const widthScale=($('paperScroll').clientWidth-44)/base.width;
       const heightScale=($('paperScroll').clientHeight-44)/base.height;
       s.scale=Math.max(.2,Math.min(3,widthScale,s.fit==='page'?heightScale:3));
     }
-    const vp=page.getViewport({scale:s.scale});
+    const vp=page.getViewport({scale:s.scale,rotation});
     const dpr=Math.min(window.devicePixelRatio||1,2);
     const w=Math.max(1,Math.ceil(vp.width)),h=Math.max(1,Math.ceil(vp.height));
     const pdfCanvas=$('pdfCanvas');
@@ -203,6 +204,25 @@ canvas.addEventListener('pointerup',e=>endDrag(e));canvas.addEventListener('poin
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{if(state){state.tool=b.dataset.tool;updateControls();}});
 $('undo').onclick=()=>{const h=state.history.get(state.page);if(h?.length)setMarks(h.pop());};
 // Observações não alteram os bytes do PDF; mantém cache de retry.
+function turn(delta){
+  const s=state;
+  if(!s?.pdf||s.rendering||s.busy||s.drag)return;
+  const n=s.page, angle=((s.angles.get(n)||0)+delta+360)%360;
+  if(angle)s.angles.set(n,angle);else s.angles.delete(n);
+  // Keep normalized points and undo snapshots in the displayed orientation.
+  for(const list of [marks(),...(s.history.get(n)||[])]){
+    for(const mark of list)for(const p of mark.points){
+      const {x,y}=p;
+      p.x=delta>0?1-y:y;
+      p.y=delta>0?x:1-x;
+    }
+  }
+  invalidate();
+  $('paperScroll').scrollTo(0,0);
+  return renderPage();
+}
+$('left90').onclick=()=>turn(-90);
+$('right90').onclick=()=>turn(90);
 function goto(delta){if(!state?.pdf||state.rendering||state.busy)return;state.page=Math.min(state.pdf.numPages,Math.max(1,state.page+delta));$('paperScroll').scrollTop=0;renderPage();}
 $('prevPage').onclick=()=>goto(-1);$('nextPage').onclick=()=>goto(1);
 function zoom(f){if(!state||state.rendering)return;state.fit=false;state.scale=Math.max(.2,Math.min(4,state.scale*f));renderPage();}
@@ -215,7 +235,7 @@ $('download').onclick=()=>{
 };
 async function closeViewer(force=false,refresh=false,success=''){
   if(!state)return;
-  if(!force&&dirty()&&!confirm('Descartar as marcações e observações não salvas?'))return;
+  if(!force&&dirty()&&!confirm('Descartar as alterações não salvas?'))return;
   const old=state;state=null;openToken++;
   $('viewer').hidden=true;$('lista').hidden=false;
   try{old.renderTask?.cancel();if(old.loading)await old.loading.destroy();}catch{}
@@ -225,12 +245,16 @@ $('closeViewer').onclick=()=>closeViewer();
 window.addEventListener('beforeunload',e=>{if(dirty()||state?.busy){e.preventDefault();e.returnValue='';}});
 async function buildPDF(){
   if(state.cached)return state.cached;
-  if(!state.marks.size)return state.raw;
+  if(!state.marks.size&&!state.angles.size)return state.raw;
   const {PDFDocument,rgb,LineCapStyle}=window.PDFLib;
   const doc=await PDFDocument.load(state.raw.slice());
   if(doc.getPageCount()!==state.pdf.numPages)throw new Error('Quantidade de páginas divergente.');
+  for(const [n,angle] of state.angles){
+    const original=await state.pdf.getPage(n);
+    doc.getPage(n-1).setRotation(window.PDFLib.degrees((original.rotate+angle)%360));
+  }
   for(const [n,ms] of state.marks){
-    const pdfPage=await state.pdf.getPage(n), vp=pdfPage.getViewport({scale:1});
+    const pdfPage=await state.pdf.getPage(n), vp=pdfPage.getViewport({scale:1,rotation:(pdfPage.rotate+(state.angles.get(n)||0))%360});
     const target=doc.getPage(n-1);
     const toPdf=p=>{const [x,y]=vp.convertToPdfPoint(p.x*vp.width,p.y*vp.height);return {x,y};};
     const a=toPdf({x:0,y:0}), b=toPdf({x:1/vp.width,y:0});
