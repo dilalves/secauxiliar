@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conferência de Pedidos das Unidades</title>
+<style>
+:root{--blue:#0b3b78;--accent:#2563eb;--bg:#f6f9fe;--line:#dbe6f3;--text:#142338;--muted:#63748a;--green:#147347}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--blue);padding:9px 13px;border-radius:7px;font-weight:600}
+button:hover:not(:disabled){background:#e7f0ff}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.primary:hover:not(:disabled){background:#174c88}button.success{background:var(--green);border-color:var(--green);color:#fff}button.success:hover:not(:disabled){background:#0e5b38}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-.4px}h2{font-size:17px}
+small,.muted{color:var(--muted)}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+#lista{padding:20px;max-width:1600px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.metric{display:block;text-align:left;padding:14px 16px;border:1px solid var(--line);background:#fff;border-radius:10px;color:var(--text)}
+.metric span{display:block;font-size:12px;color:var(--muted);margin-bottom:7px}.metric strong{font-size:28px;line-height:1}
+.metric.active{border:2px solid var(--blue);padding:13px 15px;background:#eef4ff}
+.metric[data-status="RECEBIDO"] strong{color:#a65b10}.metric[data-status="CONFERIDO"] strong{color:var(--green)}
+.filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);padding:14px;border-radius:10px}
+label{display:grid;gap:5px;font-size:12px;color:#485970;font-weight:600}
+input,select,textarea{border:1px solid #c9d6e7;border-radius:6px;background:#fff;color:var(--text);padding:8px 10px;min-width:0}
+.filters label{min-width:145px}.filters select{width:100%}
+.notice{font-size:13px;padding:10px 12px;border-radius:7px;background:#e7effc;color:#26486e;margin:12px 0;white-space:pre-wrap}
+.notice.error{background:#fdecec;color:#a51d1d}.notice.ok{background:#e7f5ed;color:#176741}
+.tablebox{margin-top:12px;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:left;padding:12px 13px;border-bottom:1px solid #e8eef6}th{font-size:11px;text-transform:uppercase;letter-spacing:.35px;color:#566a84;background:#f1f5fb}td{font-size:13px}
+td.file{max-width:300px;overflow:hidden;text-overflow:ellipsis}td.center,th.center{text-align:center}tr:last-child td{border-bottom:none}
+.tag{display:inline-block;padding:4px 8px;font-size:11px;font-weight:700;border-radius:20px;background:#e9edf4;color:#536275}.tag.RECEBIDO{background:#fff2d7;color:#8b4a08}.tag.CONFERIDO{background:#e1f5e9;color:#176a40}.tag.BAIXADO{background:#e5efff;color:#184c9c}
+.paging{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-top:12px}
+#viewer{height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#e6ebf2}
+.vhead{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--blue);color:#fff;padding:12px 16px}
+.vhead .muted{color:#d8e5f5;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70vw}
+.toolbar{background:#fff;display:flex;align-items:center;padding:8px 12px;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tool{font-size:13px;padding:8px 10px}.tool.active{background:#e2ecfd;border-color:#7e9ed3;box-shadow:inset 0 0 0 1px #7e9ed3}
+.red{color:#c92525}.yellow{color:#8b6c08}.toolbar .divider{width:1px;height:24px;background:var(--line);margin:0 4px}
+.spacer{flex:1}.pageinfo{font-size:12px;font-weight:600;min-width:86px;text-align:center}
+#paperScroll{flex:1;min-height:0;overflow:auto;padding:20px;text-align:center;position:relative}
+#paper{position:relative;display:block;width:max-content;margin:0 auto;background:#fff;box-shadow:0 2px 12px #50637a38;vertical-align:top;line-height:0}
+#pdfCanvas,#drawCanvas{display:block}#drawCanvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}#drawCanvas[data-tool="hand"]{touch-action:pan-x pan-y;cursor:default;pointer-events:none}
+.foot{display:flex;align-items:end;gap:12px;background:#fff;border-top:1px solid var(--line);padding:10px 14px}.foot label{flex:1}.foot textarea{resize:vertical;min-height:42px;max-height:100px}.foot .actions{display:flex;gap:8px;flex-wrap:wrap}.foot .hint{font-size:11px;font-weight:400;color:var(--muted)}
+#viewerMsg{margin:0;border-radius:0}.loadingText{color:var(--muted);margin:16px}.readbadge{font-size:12px;color:#dce9fa}
+@media(max-width:800px){#lista{padding:12px}.cards{grid-template-columns:repeat(2,1fr)}.filters label{flex:1;min-width:110px}.foot{align-items:stretch;flex-direction:column}.foot .actions{justify-content:flex-end}#paperScroll{padding:10px}.vhead h2{font-size:14px}.toolbar{gap:4px}.tool{padding:6px}}
+</style>
+</head>
+<body>
+<main id="lista">
+  <header class="top"><div><h1>Conferência de Pedidos das Unidades</h1><p class="muted">Documentos recebidos das unidades via FTP</p></div><button id="refresh">↻ Atualizar</button></header>
+  <section class="cards" aria-label="Situação dos pedidos">
+    <button class="metric active" data-status="RECEBIDO"><span>Aguardando conferência</span><strong id="count-RECEBIDO">—</strong></button>
+    <button class="metric" data-status="CONFERIDO"><span>Conferidos</span><strong id="count-CONFERIDO">—</strong></button>
+    <button class="metric" data-status="BAIXADO"><span>Baixados</span><strong id="count-BAIXADO">—</strong></button>
+    <button class="metric" data-status="TODOS"><span>Total no período</span><strong id="count-TODOS">—</strong></button>
+  </section>
+  <form class="filters" id="filters">
+    <label>Unidade<select id="unit"><option value="">Todas as unidades</option></select></label>
+    <label>Data inicial<input type="date" id="start"></label>
+    <label>Data final<input type="date" id="end"></label>
+    <label>Situação<select id="status"><option value="RECEBIDO">Aguardando conferência</option><option value="CONFERIDO">Conferidos</option><option value="BAIXADO">Baixados</option><option value="TODOS">Todos</option></select></label>
+    <button type="submit" class="primary">Filtrar</button><button type="button" id="clear">Limpar filtros</button>
+  </form>
+  <div id="listMsg" class="notice" role="status" hidden></div>
+  <div class="tablebox">
+    <table><thead><tr><th>Unidade</th><th>Data do pedido</th><th>Arquivo</th><th class="center">Páginas</th><th>Situação</th><th>Conferido em</th><th>Ação</th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+  <div class="paging"><small id="range"></small><button id="prevList" disabled>Anterior</button><button id="nextList" disabled>Próxima</button></div>
+</main>
+<section id="viewer" hidden>
+  <header class="vhead"><div style="min-width:0"><h2 id="vtitle">Conferência de pedido</h2><div class="muted" id="vfile"></div></div><button id="closeViewer">← Voltar à lista</button></header>
+  <div class="toolbar">
+    <button class="tool" data-tool="hand" title="Navegar pelo PDF">↕ Navegar</button>
+    <button class="tool red active" data-tool="pen" title="Caneta vermelha">✎ Caneta</button>
+    <button class="tool red" data-tool="tick">✓ Tick</button>
+    <button class="tool yellow" data-tool="highlight">▰ Marca-texto</button>
+    <button class="tool" data-tool="erase">◇ Borracha</button>
+    <button id="undo" class="tool">↶ Desfazer</button>
+    <span class="divider"></span>
+    <button id="zoomOut" class="tool" aria-label="Diminuir zoom">−</button>
+    <button id="fit" class="tool" title="Mostrar página inteira">Página inteira</button>
+    <button id="fitWidth" class="tool" title="Ajustar à largura">Largura</button>
+    <button id="zoomIn" class="tool" aria-label="Aumentar zoom">+</button>
+    <span id="zoomLabel" class="pageinfo"></span>
+    <span class="spacer"></span>
+    <button id="prevPage" class="tool" aria-label="Página anterior">‹</button>
+    <span id="pageLabel" class="pageinfo">—</span>
+    <button id="nextPage" class="tool" aria-label="Próxima página">›</button>
+    <button id="download" class="tool">Baixar PDF salvo</button>
+  </div>
+  <div id="viewerMsg" class="notice" role="status" hidden></div>
+  <div id="paperScroll"><div id="paper" hidden><canvas id="pdfCanvas"></canvas><canvas id="drawCanvas"></canvas></div><div id="loadingPdf" class="loadingText">Abrindo PDF…</div></div>
+  <footer class="foot"><label>Observações <textarea id="notes" rows="1" maxlength="4000" placeholder="Opcional"></textarea><span class="hint" id="editHint">As marcações são salvas no mesmo PDF ao finalizar.</span></label><div class="actions"><button id="finalize" class="success">✓ Finalizar conferência</button></div></footer>
+</section>
+<script src="./pgto_assets/pdf-lib.min.js"></script>
+<script type="module" src="./pgto_assets/conferencia.mjs"></script>
+</body>
+</html>
