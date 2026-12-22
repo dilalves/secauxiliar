@@ -1,0 +1,41 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>SEC | Teste Zoom</title>
+<style>body{background:#eef4fa;color:#123458;font:16px/1.5 system-ui;margin:0}main{max-width:500px;margin:7vh auto;padding:28px;background:white;border-radius:18px;border-top:6px solid #184c88}small{color:#146398;font-weight:bold}button,input{font:inherit;padding:12px;border-radius:8px;border:1px solid #bacbdd;display:block;margin:12px 0}button{background:#134b83;color:white;cursor:pointer}button:disabled{opacity:.55}p{white-space:pre-line;overflow-wrap:anywhere}a{color:#105c9e}form{border-top:1px solid #cad7e3;padding-top:16px}</style>
+<main><small>SEC-AUXILIAR • ORIENTAÇÃO DE ESTUDOS</small><h1>Teste de conexão Zoom</h1>
+<p>Use o perfil SEC 15. A verificação renova o acesso se necessário e consulta a conta vinculada.</p>
+<button id="check">Verificar conexão</button><p role="status" id="msg"></p>
+<form hidden id="meeting"><label>Início em São Paulo · mínimo de 1 hora de antecedência<input type="datetime-local" id="start" required></label>
+<p>O teste cria uma reunião real de 30 minutos, fora da agenda do SEC. Escolha um horário livre. O SEC não envia convites.</p>
+<button>Criar reunião de teste</button></form>
+<p><a hidden id="join" target="_blank" rel="noopener noreferrer">Abrir link do participante</a></p>
+<a href="./painel.html">Voltar ao painel</a></main>
+<script>
+const el=id=>document.getElementById(id), msg=el('msg'), check=el('check'), form=el('meeting');
+let email;
+async function api(data){
+ const r=await fetch('https://apisec.secauxiliar.com.br/dissertativo/orientacao_zoom.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(r.status===401)throw Error('Entre novamente pelo painel.');
+ const d=await r.json();
+ if(!r.ok||!d.ok||d.habilitado===false)throw Error(d.erro||'Perfil sem acesso.');
+ return d;
+}
+check.onclick=async()=>{
+ check.disabled=true;form.hidden=true;msg.textContent='Verificando…';
+ try{
+ const d=await api({acao:'piloto_verificar'});email=d.email;
+ msg.textContent=email+'\n'+(d.renovado?'Acesso renovado e validado.':'Acesso válido, sem necessidade de renovação.')+(d.usado?'\nTentativa já registrada. Confira sua agenda Zoom.':'');
+ form.hidden=!!d.usado;
+ }catch(e){msg.textContent=e.message}finally{check.disabled=false}
+};
+form.onsubmit=async e=>{
+ e.preventDefault();
+ const inicio=el('start').value;
+ if(check.disabled||!confirm('Criar reunião real em '+email+' para '+inicio.replace('T',' ')+' (São Paulo)?'))return;
+ form.hidden=true;check.disabled=true;msg.textContent='Aguardando o Zoom…';
+ try{
+ const d=await api({acao:'piloto_criar',email,inicio,confirmar:true});
+ msg.textContent='Reunião criada • '+d.inicio+'\nID '+d.id+'\nInicie ou exclua o teste pela agenda do Zoom.';
+ el('join').href=d.link;el('join').hidden=false;
+ }catch(e){msg.textContent=e.message+' Confira a agenda do Zoom antes de repetir.';check.disabled=false}
+};
+</script></html>
