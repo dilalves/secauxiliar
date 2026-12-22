@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://apisec.secauxiliar.com.br; style-src 'unsafe-inline'; script-src 'sha256-hzqIZO3jsKBCEdrw2XfyvNb/LUJC33lsNFQRBg/6MSY='; base-uri 'none'; form-action 'none'">
+<title>Study guidance · SEC-AUXILIAR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4fa;color:#112e50;font:16px/1.55 system-ui,sans-serif}main{width:min(94%,680px);margin:5vh auto}header{background:linear-gradient(120deg,#082957,#095aa0);color:white;border-radius:22px 22px 0 0;padding:30px}small{font-weight:700;letter-spacing:.12em;color:#91f4e4}h1{margin:.4em 0 0;font-size:clamp(26px,5vw,36px)}article{background:white;border-radius:0 0 22px 22px;padding:clamp(18px,5vw,32px);box-shadow:0 15px 45px #14325b10}h2{font-size:21px;margin:0 0 12px}input,button{border-radius:9px;padding:12px 15px;font:inherit}input{width:100%;border:1px solid #a4b5c6;margin:6px 0 16px}button{background:#07559b;border:none;color:white;cursor:pointer;font-weight:600;margin:3px 5px 5px 0}button:hover{filter:brightness(.85)}button:disabled{opacity:.5;cursor:wait}.light{background:#e4effb;color:#124d85}.danger{background:#fff0ed;color:#9b3024}section{border-top:1px solid #d6e1ea;margin-top:20px;padding-top:20px}p,footer{color:#476079}footer{padding:20px;font-size:14px;text-align:center}a{color:#07559b}#msg{background:#e9f8f5;color:#095749;padding:12px;border-radius:9px;margin:0 0 18px;overflow-wrap:anywhere}#msg:empty{display:none}#msg.bad{background:#fff1eb;color:#882c20}#details{white-space:pre-line;font-weight:600}label{font-weight:600}
+</style></head><body>
+<main><header><small>SEC-AUXILIAR　 /　 REVIEW</small><h1>Study guidance</h1>Curso Objetivo · Zoom integration</header><article>
+<p id="msg" role="status" aria-live="polite"></p>
+<form id="login" hidden><h2>Reviewer sign-in</h2><p>Use your SEC review credentials. You will sign in to Zoom separately.</p>
+<label>Username<input id="user" autocomplete="username" required></label>
+<label>Password<input id="pass" type="password" autocomplete="current-password" required></label>
+<button>Sign in</button></form>
+<div id="panel" hidden><h2 id="title">Connect your Zoom account</h2>
+<p>Use a dedicated Zoom test account. This session lasts one hour. Only the meeting created here can be managed here.</p>
+<button id="connect" data-op="connect">Connect Zoom</button>
+<div id="linked" hidden><button class="light" data-op="profile">Verify account</button>
+<section><h2>Review meeting</h2><p id="details"></p><a id="join" hidden target="_blank" rel="noopener noreferrer">Open participant link ↗</a>
+<p>Choose a free time, 1 hour to 30 days ahead. This creates a real 30-minute meeting. SEC sends no invitations. Start it from your Zoom calendar.</p>
+<label>Start time · São Paulo, Brazil<input id="start" type="datetime-local" required></label>
+<button id="create" data-op="create">Create meeting</button>
+<span id="edit" hidden><button data-op="move">Reschedule</button><button class="light" data-op="read">Refresh details</button><button class="danger" data-op="cancel">Cancel meeting</button></span>
+</section><section><h2>Finish the review</h2><p>Cancel the test meeting first. Disconnect revokes access. Signing out clears this session only. Existing meetings remain in Zoom.</p>
+<button class="light" data-op="disconnect">Disconnect Zoom</button></section></div>
+<button class="light" data-op="logout">Sign out</button></div>
+</article><footer><a href="suporte.html">Support</a> · <a href="privacidade.html">Privacy</a> · <a href="termos.html">Terms</a> · <a href="guia.html">Guide</a> (Portuguese)</footer></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), params=new URLSearchParams(location.search);
+history.replaceState(null,'',location.pathname);
+const tz='America/Sao_Paulo';
+function local(date){return date.toLocaleString('sv-SE',{timeZone:tz}).slice(0,16).replace(' ','T')}
+$('start').value=local(new Date(Math.ceil((Date.now()+7200000)/1800000)*1800000));
+let busy=false,current=null;
+function message(text,bad=false){$('msg').className=bad?'bad':'';$('msg').textContent=text||''}
+function render(x){
+ $('login').hidden=!!x.signed;$('panel').hidden=!x.signed;
+ $('linked').hidden=!x.connected;$('connect').hidden=!!x.connected;
+ $('title').textContent=x.connected?'Zoom connected':'Connect your Zoom account';
+ current=x.meeting||null;
+ $('create').hidden=!!x.attempted;$('edit').hidden=!current;
+ $('join').hidden=true;$('join').removeAttribute('href');
+ $('details').textContent=x.attempted&&!current?'Check your Zoom calendar before disconnecting and reconnecting.':'';
+ if(current){
+  $('details').textContent='Meeting ID '+current.id;
+  if(current.start){$('start').value=local(new Date(current.start));$('details').textContent+='\n'+$('start').value.replace('T',' ')+' · '+current.duration+' min'}
+  if(current.join&&/^https:\/\/([a-z0-9-]+\.)*zoom\.us\//i.test(current.join)){$('join').href=current.join;$('join').hidden=false}
+ }
+}
+async function run(action,fields={}){
+ if(busy)return;
+ if(['create','move'].includes(action)){
+  if(!$('start').reportValidity())return;
+  fields.start=$('start').value;
+  if(!confirm((action==='move'?'Reschedule':'Create')+' a real Zoom meeting for '+fields.start.replace('T',' ')+' São Paulo time?'))return;
+ }
+ if(action==='cancel'&&!confirm('Delete the current review meeting from Zoom?'))return;
+ if(['logout','disconnect'].includes(action)&&current&&!confirm('This meeting will remain in Zoom and you will lose access to it here. Proceed?'))return;
+ if(action==='disconnect'&&!confirm('Revoke Zoom access for this integration?'))return;
+ busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);message('Working…');
+ try{
+ const r=await fetch('https://apisec.secauxiliar.com.br/dissertativo/zoom_review.php',{method:'POST',credentials:'include',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields,expected:current?.id})});
+ const x=await r.json();
+ if(r.status===401)render({});
+ if(!r.ok){if(action==='status'&&r.status===401){message('');return}throw Error(x.error||'Request failed.')}
+ if(x.url&&x.url.startsWith('https://zoom.us/oauth/authorize?')){location.assign(x.url);return}
+ render(x);message(x.message);
+ }catch(e){message(e.message+' Reload to check session status before retrying.',true);if(action==='callback')$('login').hidden=false}
+ finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);$('pass').value=''}
+}
+$('login').onsubmit=e=>{e.preventDefault();run('login',{user:$('user').value.trim(),password:$('pass').value})};
+document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>run(b.dataset.op));
+if(params.has('state')||params.has('code'))run('callback',{code:params.get('code'),state:params.get('state')});else run('status');
+</script></body></html>
