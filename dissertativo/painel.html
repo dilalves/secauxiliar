@@ -148,6 +148,25 @@ function buttons(){const active=current.status==='AGENDADO',started=!!current.at
 async function mutate(action,status){if(saving)return;saving=true;buttons();e('mpError').textContent='';try{await req(action,{id:current.id,status,registro:e('mpNote').value});if(action==='iniciar'){current.atendimento_iniciado_em=true;}else{if(String(current.id)===videoId){if(videoWindow&&!videoWindow.closed)videoWindow.close();videoWindow=null;videoId=null;}e('mpDialog').close();current=null;}await load();}catch(err){e('mpError').textContent=err.message;}finally{saving=false;if(current)buttons();}}
 function openVideo(){if(videoWindow&&!videoWindow.closed){if(videoId===String(current.id))videoWindow.focus();else e('mpError').textContent='Feche a outra sala antes de continuar.';return;}videoId=String(current.id);videoWindow=window.open(videoOrigin+'/sala.html?integrado=1','_blank');if(!videoWindow)e('mpError').textContent='Permita a abertura da sala no navegador.';}
 window.addEventListener('message',async ev=>{if(ev.origin!==videoOrigin||ev.source!==videoWindow||ev.data?.type!=='secvideo-token-request'||!videoId)return;const target=ev.source,id=videoId,requestId=ev.data.requestId;if(typeof requestId!=='string'||requestId.length>100)return;try{const d=await req('video_token',{id});if(!d.token)throw Error('Sala indisponível');target.postMessage({type:'secvideo-token-response',requestId,token:d.token},videoOrigin);if(current&&String(current.id)===id){current.atendimento_iniciado_em=true;buttons();}await load();}catch(err){target.postMessage({type:'secvideo-token-response',requestId,error:err.message},videoOrigin);}});
+// Canal privado de registro, vinculado à janela e ao agendamento.
+let noteQueue=Promise.resolve();
+window.addEventListener('message',ev=>{
+ if(ev.origin!==videoOrigin||ev.source!==videoWindow||!videoId||ev.data?.type!=='secvideo-note-request')return;
+ const target=ev.source,id=videoId,{requestId,action,registro}=ev.data;
+ if(typeof requestId!=='string'||requestId.length>100||!['load','draft','finish'].includes(action))return;
+ noteQueue=noteQueue.catch(()=>{}).then(async()=>{
+ const reply=data=>target.postMessage({type:'secvideo-note-response',requestId,...data},videoOrigin);
+ try{
+ if(target!==videoWindow||id!==videoId)throw Error('Sala alterada.');
+ if(action==='load'){const d=await req('detalhe',{id});if(d.item.modalidade!=='ONLINE'||!d.item.atendimento_iniciado_em||d.item.status!=='AGENDADO')throw Error('Registro indisponível');reply({item:d.item,historico:d.historico});return;}
+ if(typeof registro!=='string')throw Error('Registro inválido');
+ await req(action==='draft'?'rascunho':'encerrar',{id,registro,status:'ATENDIDO'});
+ if(current&&String(current.id)===id)e('mpNote').value=registro;
+ reply({ok:true});
+ if(action==='finish'){if(current&&String(current.id)===id){e('mpDialog').close();current=null;}videoWindow=null;videoId=null;await load();window.focus();}
+ }catch(err){reply({error:err.message});}
+ });
+});
 e('mpOpen').onclick=()=>{e('mpCard').showModal();load();};
 setInterval(()=>{refreshAgendaButtons();if(current&&e('mpDialog').open)buttons();},1000);
 e('mpStart').onclick=()=>current.modalidade==='ONLINE'?openVideo():mutate('iniciar');function confirmEnd(status){if(status==='ATENDIDO'&&!e('mpNote').value.trim()){e('mpError').textContent='Informe as orientações prestadas.';return;}pending=status;e('mpConfirmText').textContent=status==='ATENDIDO'?'Encerrar como realizado e liberar novo agendamento?':'Registrar ausência e liberar novo agendamento?';e('mpConfirm').showModal();}e('mpDone').onclick=()=>confirmEnd('ATENDIDO');e('mpAbsent').onclick=()=>confirmEnd('FALTOU');e('mpNo').onclick=()=>e('mpConfirm').close();e('mpYes').onclick=()=>{e('mpConfirm').close();mutate('encerrar',pending);};e('mpClose').onclick=()=>e('mpDialog').close();e('mpDialog').addEventListener('cancel',ev=>{if(saving)ev.preventDefault();});e('mpPrev').onclick=()=>{week--;load();};e('mpNext').onclick=()=>{week++;load();};e('mpRefresh').onclick=load;load();
