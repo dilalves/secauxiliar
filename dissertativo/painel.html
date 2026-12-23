@@ -163,7 +163,7 @@ window.addEventListener('message',ev=>{
  await req(action==='draft'?'rascunho':'encerrar',{id,registro,status:'ATENDIDO'});
  if(current&&String(current.id)===id)e('mpNote').value=registro;
  reply({ok:true});
- if(action==='finish'){if(current&&String(current.id)===id){e('mpDialog').close();current=null;}videoWindow=null;videoId=null;await load();window.focus();}
+ if(action==='finish'){if(current&&String(current.id)===id){e('mpDialog').close();current=null;}if(target===videoWindow&&id===videoId){if(!target.closed)target.close();videoWindow=null;videoId=null;}await load();window.focus();}
  }catch(err){reply({error:err.message});}
  });
 });
